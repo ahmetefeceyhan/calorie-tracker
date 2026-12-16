@@ -54,6 +54,7 @@ app/lib/
 ├── m7_app/                A — app.dart (MaterialApp), screens/, widgets/
 └── data/                  A — SQLite, dışa/içe aktarma
 app/test/                  lib/ ile AYNI klasör yapısı (test/m3_personal/... gibi)
+app/android/, app/ios/     `flutter create` çıktısı — A. Elle değişiklik yalnızca izin/ayar gerektiğinde (aşağıda)
 app/assets/
 ├── contracts/             contracts/*.json'ın KOPYASI — elle düzenlenmez (scripts/sync_contracts.sh)
 ├── models/                Küçük model yan dosyaları (ör. m3_priors.json). Büyük ağırlıklar burada DEĞİL.
@@ -139,6 +140,17 @@ ml/
 | Flutter | 3.50.3 (Dart 3.14) | `.github/workflows/flutter.yml`, `app/pubspec.yaml` (`flutter: ">=3.50.0"`) |
 | Python | 3.11 | `ml/.python-version`, `ml/pyproject.toml`, `.github/workflows/python.yml` |
 | Biçim | ruff format / dart format, satır 120 | `ml/pyproject.toml`, `app/analysis_options.yaml` |
+
+### Platform kimlikleri
+
+| | Android | iOS |
+|---|---|---|
+| Uygulama kimliği | `io.github.ahmetefeceyhan.kalori_ajan` | `io.github.ahmetefeceyhan.kaloriAjan` (iOS `_` kabul etmez) |
+| En düşük sürüm | `minSdk = flutter.minSdkVersion` (şu an 24) | `IPHONEOS_DEPLOYMENT_TARGET = 15.0` |
+
+Bir paket daha yüksek bir en düşük sürüm isterse (ör. `flutter_edge_ai`, `flutter_litert`), onu ekleyen PR bu değeri
+yükseltir ve bu tabloyu günceller. Kamera izni gibi platform ayarları (`AndroidManifest.xml`, `Info.plist`) de o
+özelliği getiren PR'da eklenir.
 
 ## 7. Adlandırma
 

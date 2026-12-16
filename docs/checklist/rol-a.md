@@ -16,7 +16,7 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 ## Faz 0 — Depo ve iskelet (şimdi)
 
 - [x] Zip iskeleti repoya aktarıldı, yapı düzenlendi (`docs/YAPI.md`)
-  → `make lint` ve `make test` yeşil (Python 17, Dart 4 test)
+  → `make lint` ve `make test` yeşil (Python 17, Dart 5 test)
 - [x] Bağımlılık denetimi: `tflite_flutter` → `flutter_litert`, `flutter_gemma` → `flutter_edge_ai`; paketler ilk kullanan PR'da eklenecek
 - [x] Modül arayüzleri taslağı (`core/ports.dart`) + sahte modüller (`core/fakes.dart`) + `bootstrap.dart`
   → uygulama tüm modüller sahteyken açılıyor, `test/core/fakes_test.dart` yeşil
@@ -24,9 +24,11 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CI yeşil, CODEOWNERS onayı
 - [ ] B ve C'yi collaborator olarak ekle; `.github/CODEOWNERS`'taki `@ROL_B_KULLANICI` / `@ROL_C_KULLANICI` satırlarını doldur ve aç
 - [ ] `docs/IS_BOLUMU.md` tablosuna isimleri yaz
-- [ ] `flutter create . --platforms=ios,android --project-name kalori_ajan --org <karar>` → `android/`, `ios/`
-  → iki platformda boş uygulama açılıyor; minSdk / iOS deployment target `docs/YAPI.md`'ye yazıldı
-- [ ] CI'da `android` (APK) ve `ios` (simulator) job'larını aç
+- [x] `flutter create . --platforms=ios,android --project-name kalori_ajan --org io.github.ahmetefeceyhan` → `android/`, `ios/`
+  → minSdk / iOS deployment target `docs/YAPI.md`'ye yazıldı; uygulama açılış testi (`test/m7_app/app_smoke_test.dart`) yeşil
+- [ ] Gerçek cihazda / emülatörde boş uygulama açılıyor (Android + iPhone)
+- [x] CI'da `android` (debug APK, artifact olarak) ve `ios` (simulator) job'ları açıldı
+  → ilk PR'da GitHub Actions'ta üç job da yeşil olmalı
 - [ ] `python scripts/create_issues.py --repo ahmetefeceyhan/calorie-tracker` → label, milestone, issue'lar
   → önce `--dry-run`; milestone tarihleri yeni takvime göre güncellenmiş olmalı (bkz. "Takvim" notu)
 

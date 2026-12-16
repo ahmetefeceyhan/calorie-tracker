@@ -29,12 +29,43 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
-  # `flutter create` ile android/ ve ios/ eklendikten sonra açılacak (docs/checklist/rol-a.md → Faz 0).
-  # android:
-  #   needs: test
-  #   runs-on: ubuntu-latest
-  #   steps: checkout, flutter-action, java 17, "flutter build apk --debug", upload-artifact
-  # ios:
-  #   needs: test
-  #   runs-on: macos-latest
-  #   steps: checkout, flutter-action, "flutter build ios --simulator --no-codesign"
+  android:
+    needs: test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kalori-ajan-debug-apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+
+  ios:
+    needs: test
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build ios --simulator --debug --no-codesign
