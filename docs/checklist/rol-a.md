@@ -1,0 +1,109 @@
+# Rol A — Sistem ve Ajan · Checklist
+
+**Sahip olunan:** M5 (ajan), M7 (ekranlar + SQLite), uygulama iskeleti ve entegrasyon (`app/lib/bootstrap.dart`,
+`core/fakes.dart`), CI, demo. **Rapor:** `docs/rapor/08-m5-ajan.md` (+ `03-mimari.md` taslağı).
+
+**A'dan çıkanlar (16 Aralık kararı):**
+- LiteRT'nin tamamı → **B**: PyTorch → LiteRT dönüşümü, fp16/int8 quantization, cihazda sınıflandırıcı (`app/lib/m1_recognition`), cihaz hız denemesi.
+- M3 ve M4'ün tamamı → **C**: Dart portları (`app/lib/m3_personal`, `app/lib/m4_policy`) ve golden testleri dahil.
+
+A bu modülleri **yazmaz**, `core/ports.dart` arayüzleri üzerinden **tüketir** ve `bootstrap.dart`'ta bağlar.
+
+Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu işaretlenmez.
+
+---
+
+## Faz 0 — Depo ve iskelet (şimdi)
+
+- [x] Zip iskeleti repoya aktarıldı, yapı düzenlendi (`docs/YAPI.md`)
+  → `make lint` ve `make test` yeşil (Python 17, Dart 4 test)
+- [x] Bağımlılık denetimi: `tflite_flutter` → `flutter_litert`, `flutter_gemma` → `flutter_edge_ai`; paketler ilk kullanan PR'da eklenecek
+- [x] Modül arayüzleri taslağı (`core/ports.dart`) + sahte modüller (`core/fakes.dart`) + `bootstrap.dart`
+  → uygulama tüm modüller sahteyken açılıyor, `test/core/fakes_test.dart` yeşil
+- [ ] `main` branch'ini oluştur, bu iskeleti PR ile `main`'e al
+- [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CI yeşil, CODEOWNERS onayı
+- [ ] B ve C'yi collaborator olarak ekle; `.github/CODEOWNERS`'taki `@ROL_B_KULLANICI` / `@ROL_C_KULLANICI` satırlarını doldur ve aç
+- [ ] `docs/IS_BOLUMU.md` tablosuna isimleri yaz
+- [ ] `flutter create . --platforms=ios,android --project-name kalori_ajan --org <karar>` → `android/`, `ios/`
+  → iki platformda boş uygulama açılıyor; minSdk / iOS deployment target `docs/YAPI.md`'ye yazıldı
+- [ ] CI'da `android` (APK) ve `ios` (simulator) job'larını aç
+- [ ] `python scripts/create_issues.py --repo ahmetefeceyhan/calorie-tracker` → label, milestone, issue'lar
+  → önce `--dry-run`; milestone tarihleri yeni takvime göre güncellenmiş olmalı (bkz. "Takvim" notu)
+
+## Faz 1 — Entegrasyon omurgası (contracts v1 ile birlikte)
+
+- [ ] `core/ports.dart` + `contracts/` B ve C ile birlikte gözden geçirilip **v1 olarak donduruldu**
+  → üç rolün onayı olan PR; `contracts-v1` tag'i
+- [ ] `core/contracts.dart` şemalarla tam eşleşiyor: eksik alanlar (`diameter_source`, `ellipse`, `knn_mean_g`, `slider_start`, `MealLog`), `fromJson`/`toJson`, enum ↔ snake_case eşlemesi
+  → her şema için `contracts/examples/` örneğini Dart'ta parse edip geri yazan test
+- [ ] `tools.json` ↔ `AgentTools` tutarlılık testi
+  → araç adları ve zorunlu parametreler Dart arayüzüyle birebir; biri değişirse test kırılır
+- [ ] `AgentTools`'un gerçek implementasyonu (ports'ları ekranlara ve veritabanına bağlayan katman)
+  → sahte modüllerle fotoğraf → günlük akışı uçtan uca çalışıyor
+
+## Faz 2 — M7: ekranlar ve veri (LLM'siz akış)
+
+- [ ] Kamera ekranı (`camera`): çek / galeriden seç, fotoğrafı uygulama klasörüne kaydet
+- [ ] Sonuç ekranı: top-k çipleri, "Hiçbiri" → serbest metin
+- [ ] Slider ekranı: varsayılan = `mean_g`, sınırlar = `[lo90_g, hi90_g]`, `slider_start` (anchoring önlemi 1)
+  → dokunulmadıysa `label_type = slider_untouched`, oynandıysa `slider_moved`, "tarttım" → `weighed`
+- [ ] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
+  → MVP kriteri 3: toplamlar elle hesapla aynı (test)
+- [ ] Ayarlar: tabak çapı, LLM aç/kapa, dışa/içe aktar, verileri sil
+- [ ] SQLite şeması (`sqflite`): `meals`, `m3_state`, `m4_state`, `knn` + sürüm/migration
+  → `sqflite_common_ffi` ile birim testleri; uygulama kapanıp açılınca M3/M4 durumu korunuyor
+- [ ] JSON dışa/içe aktarma (`meal_log.schema.json`)
+  → dışa aktar → sil → içe aktar = aynı veri (round-trip testi)
+- [ ] Model indirme ekranı: ilk açılışta indir, ilerleme, SHA-256 doğrulama, yeniden deneme; LLM'siz mod
+  → bozuk dosya reddediliyor; LLM modeli inmeden uygulama durum makinesiyle tam çalışıyor
+
+## Faz 3 — M5: durum makinesi (varsayılan yol)
+
+- [ ] Durum makinesi tüm dallar: düşük güven → top-k; seçim değişti → yeniden tahmin; "hiçbiri"/serbest metin →
+      `lookupNutrition(name:)`; tabak yok → `ask_plate`; quick log / auto accept; kullanıcı iptali
+  → her dal için ayrı test (`test/m5_agent/`), çağrı sırası doğrulanıyor
+- [ ] Ödül hesabı ve `QuestionPolicy.reward` çağrısı (taps, saniye, hata, sınıf düzeltmesi) — formül C'den
+- [ ] MVP: fotoğraf → top-k → slider → günlük, LLM **olmadan**, iki platformda
+  → `docs/YOL_PLANI.md` MVP kriterleri 1–4
+
+## Faz 4 — M5: LLM ajanı
+
+- [ ] Test seti ÖNCE: elle yazılmış/gözden geçirilmiş serbest metin → beklenen araç çağrıları (`data/processed/agent_dialogs_test.jsonl`)
+- [ ] Sentetik diyalog üretimi (`ml/src/kalori/m5_agent/generate_dialogs.py`, GPU'da büyük açık model)
+- [ ] FunctionGemma 270M LoRA fine-tune (`finetune_functiongemma.py`)
+  → araç adı doğruluğu, argüman tam eşleşme, geçersiz JSON oranı: fine-tune öncesi / sonrası tablo
+- [ ] `.litertlm`'e dönüştürme + Releases'a yükleme (SHA-256 ile)
+- [ ] `flutter_edge_ai` entegrasyonu (`m5_agent/llm_agent.dart`): `tools.json` → fonksiyon bildirimleri
+- [ ] Düşme: zaman aşımı (~3 sn), yükleme hatası, şemaya uymayan çağrı → `StateMachineAgent`
+  → her düşme nedeni için test; düşme oranı loglanıyor
+
+## Faz 5 — Ölçüm, demo, rapor
+
+- [ ] LLM düşme senaryoları (bilerek bozulmuş model, uçak modu, düşük bellek)
+- [ ] Gecikme (foto → sonuç, ms), bellek (MB), pil — en az 1 iPhone + 1 Android, tablo `docs/rapor/09-degerlendirme.md`'ye
+- [ ] Demo senaryosu + prova (tartı ile birkaç örnek)
+- [ ] `docs/rapor/08-m5-ajan.md`; `03-mimari.md` taslağı (bileşen diyagramı = `docs/YAPI.md` bağımlılık şeması)
+
+---
+
+## Teslim alacakların (B ve C'den)
+
+| Ne | Kimden | Nasıl teslim | A'nın işi |
+|---|---|---|---|
+| `FoodClassifier` impl + `.tflite` + SHA-256 | B | PR (`app/lib/m1_recognition`) + Release | `bootstrap.dart`'ta bağla, indirme listesine ekle |
+| `preprocessing.json` dolu | B | contracts PR | — (B kendi Dart tarafında uygular) |
+| `GeometryEstimator` impl | B | PR (`app/lib/m2_geometry`) | `bootstrap.dart`'ta bağla |
+| `PortionModel` impl + `m3_priors.json` | C | PR (`app/lib/m3_personal`, `app/assets/models`) | bağla; `toJson` → SQLite `m3_state` |
+| `QuestionPolicy` (LinTS) impl + ödül formülü | C | PR (`app/lib/m4_policy`) | bağla; `toJson` → SQLite `m4_state`; `reward` çağrısı |
+| `NutritionTable` impl + CSV | C | PR (`app/lib/m6_nutrition`, `app/assets/nutrition`) | bağla |
+
+## Senin verdiklerin
+
+- `core/ports.dart` + `core/fakes.dart`: herkes ilk günden sahte modüllerle çalışan bir uygulamaya kod ekler.
+- Kalıcılık: `toJson()` çıktılarını saklamak ve açılışta geri yüklemek. (Geri yükleme için ports'a `fromJson` eşdeğeri — Faz 1'de C ile kararlaştır.)
+- Cihaz: build'ler, gerçek cihazda test, ölçümler.
+
+## Takvim notu
+
+`docs/YOL_PLANI.md` Hafta 1 (3–9 Ara) ve Hafta 2 (10–16 Ara) ile başlıyor; bugün 16 Aralık ve depo yeni kuruluyor.
+Teslim Ocak ortası sabitse planın sıkıştırılması gerekiyor — ekipçe karar verilip `YOL_PLANI.md` ve `scripts/issues.yaml` tarihleri güncellenmeli.

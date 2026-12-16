@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PolicyDecision",
+  "description": "M4 çıktısı: M5'e ne yapılacağını söyler.",
+  "type": "object",
+  "required": ["schema_version", "action", "context"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "action": {"enum": ["auto_accept_top1", "show_topk", "ask_plate", "slider_narrow", "slider_wide", "quick_log"]},
+    "context": {
+      "type": "object",
+      "required": ["top1_prob", "margin12", "plate_found", "posterior_log_std", "past_corrections"],
+      "properties": {
+        "top1_prob": {"type": "number"},
+        "margin12": {"type": "number"},
+        "plate_found": {"type": "boolean"},
+        "posterior_log_std": {"type": "number"},
+        "past_corrections": {"type": "number", "description": "kullanıcının bu sınıftaki düzeltme oranı"}
+      }
+    },
+    "source": {"enum": ["bandit", "rules"]}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "_not": "B, fine-tune'da kullandığı değerlerle doldurur; A, Dart'ta birebir aynısını uygular. SigLIP2 varsayılanları aşağıda — kendi processor config'inizden doğrulayın.",
+  "input_size": 224,
+  "resize": "bilinear",
+  "center_crop": false,
+  "mean": [0.5, 0.5, 0.5],
+  "std": [0.5, 0.5, 0.5],
+  "channel_order": "RGB",
+  "layout": "NHWC"
+}

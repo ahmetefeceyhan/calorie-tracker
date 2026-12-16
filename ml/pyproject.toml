@@ -1,0 +1,36 @@
+[project]
+name = "kalori"
+version = "0.1.0"
+description = "Kalori Ajanı — eğitim, geometri prototipi, kişisel model, bandit, simülasyon"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "opencv-python-headless>=4.9",
+  "pyyaml>=6",
+  "jsonschema>=4.21",
+  "pandas>=2.1",
+]
+
+[project.optional-dependencies]
+train = ["torch>=2.3", "torchvision", "transformers>=4.49", "timm", "datasets", "scikit-learn", "ai-edge-torch"]
+agent = ["torch>=2.3", "transformers>=4.49", "peft", "trl", "datasets"]
+dev = ["pytest>=8", "ruff"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GeometryFeatures",
+  "description": "M2 çıktısı. Tabak bulunamazsa plate_found=false ve alan özellikleri null.",
+  "type": "object",
+  "required": ["schema_version", "plate_found", "container", "log_area_ratio", "plate_rel_size", "tilt_deg", "plate_diameter_cm", "diameter_source", "embedding_pca"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "plate_found": {"type": "boolean"},
+    "container": {"enum": ["plate", "bowl", "none"]},
+    "ellipse": {
+      "type": ["object", "null"],
+      "properties": {"cx": {"type": "number"}, "cy": {"type": "number"}, "a": {"type": "number"}, "b": {"type": "number"}, "angle_deg": {"type": "number"}}
+    },
+    "log_area_ratio": {"type": ["number", "null"], "description": "log(yemek alanı / tabak alanı), perspektif düzeltmesi sonrası"},
+    "plate_rel_size": {"type": ["number", "null"], "description": "tabak elips alanı / görüntü alanı"},
+    "tilt_deg": {"type": ["number", "null"], "description": "acos(b/a) ile kamera eğimi"},
+    "plate_diameter_cm": {"type": "number", "default": 26},
+    "diameter_source": {"enum": ["default", "user_setting", "depth", "reference_object"]},
+    "embedding_pca": {"type": "array", "items": {"type": "number"}, "description": "PCA ile küçültülmüş embedding (boyut ml/configs/m3.yaml: pca_dim)"},
+    "latency_ms": {"type": "number"}
+  }
+}

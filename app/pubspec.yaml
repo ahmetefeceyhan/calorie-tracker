@@ -1,0 +1,26 @@
+name: kalori_ajan
+description: Cihaz içi, agentic kalori takibi (AID401).
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+# KURAL: Bir paket, onu İLK KULLANAN PR'da eklenir (bkz. docs/YAPI.md → "Bağımlılıklar").
+# Sürümler `^x.y.z` ile yazılır, pubspec.lock commit'lenir.
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/contracts/
+    - assets/models/
+    - assets/nutrition/

@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MealLog",
+  "type": "object",
+  "required": ["schema_version", "id", "timestamp", "class_id", "grams", "label_type", "nutrition"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "id": {"type": "string"},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "class_id": {"type": ["integer", "null"], "description": "null = 'hiçbiri', free_text_name dolu"},
+    "free_text_name": {"type": ["string", "null"]},
+    "predicted_g": {"type": "number"},
+    "grams": {"type": "number", "exclusiveMinimum": 0},
+    "label_type": {"enum": ["slider_moved", "slider_untouched", "weighed"], "description": "anchoring önlemleri (2) ve (3)"},
+    "class_corrected": {"type": "boolean"},
+    "interaction": {"type": "object", "properties": {"taps": {"type": "integer"}, "seconds": {"type": "number"}}},
+    "nutrition": {
+      "type": "object",
+      "required": ["kcal", "protein_g", "carb_g", "fat_g"],
+      "properties": {"kcal": {"type": "number"}, "protein_g": {"type": "number"}, "carb_g": {"type": "number"}, "fat_g": {"type": "number"}, "fiber_g": {"type": "number"}}
+    },
+    "photo_path": {"type": ["string", "null"]}
+  }
+}
