@@ -1,0 +1,82 @@
+# python scripts/create_issues.py --repo ahmetefeceyhan/calorie-tracker [--dry-run]
+# Takvim: tarihler ekip kararıyla güncellenmeli (bkz. docs/YOL_PLANI.md takvim uyarısı).
+milestones:
+  - {title: "H1 Temeller", due: 2026-12-09}
+  - {title: "H2", due: 2026-12-16}
+  - {title: "H3", due: 2026-12-23}
+  - {title: "H4 MVP", due: 2026-12-30}
+  - {title: "H5 Değerlendirme", due: 2027-01-06}
+  - {title: "H6 Rapor ve Demo", due: 2027-01-13}
+
+labels:
+  - {name: "rol:A", color: "1f77b4"}
+  - {name: "rol:B", color: "2ca02c"}
+  - {name: "rol:C", color: "d62728"}
+  - {name: "hep-birlikte", color: "9467bd"}
+  - {name: "stretch", color: "bbbbbb"}
+  - {name: "M1", color: "fbca04"}
+  - {name: "M2", color: "fbca04"}
+  - {name: "M3", color: "fbca04"}
+  - {name: "M4", color: "fbca04"}
+  - {name: "M5", color: "fbca04"}
+  - {name: "M6", color: "fbca04"}
+  - {name: "M7", color: "fbca04"}
+  - {name: "contracts", color: "000000"}
+  - {name: "rapor", color: "c5def5"}
+
+issues:
+  # ---------- H1 ----------
+  - {t: "contracts v1: JSON şemalarını ve araç imzalarını dondur", m: "H1 Temeller", l: [hep-birlikte, contracts],
+     b: "contracts/ altındaki taslakları birlikte gözden geçirin; alan adları, birimler, PCA boyutu, top-k sayısı. Sonra v1 tag'i."}
+  - {t: "Flutter iskeleti + iOS/Android build", m: "H1 Temeller", l: [rol:A, M7],
+     b: "`flutter create . --platforms=ios,android`, pub get, iki platformda boş uygulama açılıyor. CI'daki android/ios job'larını aç."}
+  - {t: "Modül arayüzleri (core/ports.dart) + sahte modüller + bootstrap", m: "H1 Temeller", l: [rol:A, M7, contracts],
+     b: "docs/YAPI.md. Uygulama tüm modüller sahteyken açılıyor; ports B ve C ile birlikte donuyor."}
+  - {t: "Hazır SigLIP2 LiteRT modeliyle cihazda hız denemesi", m: "H1 Temeller", l: [rol:B, M1],
+     b: "En az bir iPhone ve bir Android'de ms/foto ve bellek. Sonuç → risk tablosu (MobileCLIP2'ye geçiş kararı)."}
+  - {t: "TurkishFoods-25 bölümleri + classes.json", m: "H1 Temeller", l: [rol:B, M1],
+     b: "Sabit seed'li train/val/test, configs/splits/. `make_classes.py` ile contracts/classes.json."}
+  - {t: "SigLIP2 linear probe ile ilk doğruluk değerleri", m: "H1 Temeller", l: [rol:B, M1], b: "top-1/3/5 val sonuçları."}
+  - {t: "FPB ve Nutrition5k indirme + yükleyiciler", m: "H1 Temeller", l: [rol:C, M3], b: "Ortak formatta (görüntü, sınıf, gram) DataFrame."}
+  - {t: "25 yemek için besin tablosu taslağı (TürKomp)", m: "H1 Temeller", l: [rol:C, M6],
+     b: "TürKomp'un API'si var mı kontrol et; yoksa elle. Her satırda kaynak + tarif varsayımı."}
+  # ---------- H2 ----------
+  - {t: "Kamera → sonuç ekranı (top-k çipleri)", m: "H2", l: [rol:A, M7]}
+  - {t: "PyTorch → LiteRT dönüşüm + quantization hattı (fp16/int8)", m: "H2", l: [rol:B, M1], b: "ai-edge-torch. Ön işleme contracts/preprocessing.json ile aynı."}
+  - {t: "contracts.dart tam eşleme + AgentTools implementasyonu", m: "H2", l: [rol:A, M5, contracts],
+     b: "Her şema için Dart fromJson/toJson + examples round-trip testi; tools.json ↔ AgentTools testi."}
+  - {t: "Fine-tune tamam + temperature scaling + ECE", m: "H2", l: [rol:B, M1]}
+  - {t: "Geometri prototipi: elips, eğim, homografi, maske", m: "H2", l: [rol:B, M2], b: "ml/src/kalori/m2_geometry/features.py ilk sürümü iyileştir; kase tespiti."}
+  - {t: "Sınıf eşleme tablosu (TF-25 → FPB/N5k)", m: "H2", l: [rol:C, M3]}
+  - {t: "Genel gramaj öncülü fit'i (μ_c, β_c, σ²_c)", m: "H2", l: [rol:C, M3], b: "Çıktı: app/assets/models/m3_priors.json"}
+  - {t: "Sanal kullanıcı simülatörü", m: "H2", l: [rol:C, M3], b: "sim/users.py; FPB serilerinden kullanıcı grupları, anchoring α."}
+  # ---------- H3 ----------
+  - {t: "Slider ve günlük ekranları", m: "H3", l: [rol:A, M7]}
+  - {t: "SQLite şeması + JSON dışa/içe aktarma", m: "H3", l: [rol:A, M7]}
+  - {t: "Durum makinesi v1 gerçek araçlarla", m: "H3", l: [rol:A, M5], b: "Uçtan uca LLM'siz akış (geometri/M3 henüz mock olabilir)."}
+  - {t: "Geometrinin FPB'de değerlendirilmesi", m: "H3", l: [rol:B, M2], b: "Tabak bulma oranı, Spearman(alan, gram), ham piksel baseline."}
+  - {t: "Quantization doğruluk ölçümü (fp32/fp16/int8)", m: "H3", l: [rol:B, M1]}
+  - {t: "Cihazda LiteRT sınıflandırıcı (FoodClassifier, flutter_litert) + golden test", m: "H3", l: [rol:B, M1],
+     b: "Ön işleme preprocessing.json ile birebir; aynı görüntüde Python ve Dart logit'leri tolerans içinde."}
+  - {t: "Kişisel Bayesçi model simülasyonda", m: "H3", l: [rol:C, M3]}
+  - {t: "k-NN hafızası + birleştirme", m: "H3", l: [rol:C, M3]}
+  - {t: "Öğrenme eğrisi deneyleri (0/1/3/5/10 etiket)", m: "H3", l: [rol:C, M3, rapor]}
+  # ---------- H4 ----------
+  - {t: "Sentetik diyalog üretimi + test seti", m: "H4 MVP", l: [rol:A, M5]}
+  - {t: "FunctionGemma LoRA fine-tune + flutter_edge_ai entegrasyonu", m: "H4 MVP", l: [rol:A, M5], b: "flutter_edge_ai = flutter_gemma'nın yeni adı. Zaman aşımı/geçersiz çağrıda durum makinesine düşme."}
+  - {t: "Model indirme ekranı + SHA-256 kontrolü", m: "H4 MVP", l: [rol:A, M7]}
+  - {t: "Geometrinin Dart portu (opencv_dart) + golden test", m: "H4 MVP", l: [rol:B, M2]}
+  - {t: "Bandit (LinTS) simülasyonda", m: "H4 MVP", l: [rol:C, M4]}
+  - {t: "M3 + M4 Dart portu + golden testler", m: "H4 MVP", l: [rol:C, M3, M4], b: "PortionModel ve QuestionPolicy arayüzlerini uygular (app/lib/core/ports.dart)."}
+  - {t: "MVP: uçtan uca akış iki platformda → v0.1-mvp", m: "H4 MVP", l: [hep-birlikte], b: "docs/YOL_PLANI.md'deki MVP kabul kriterleri."}
+  # ---------- H5 ----------
+  - {t: "LLM düşme senaryoları + performans/bellek/pil", m: "H5 Değerlendirme", l: [rol:A, M5, rapor]}
+  - {t: "Stretch: derinlikten tabak çapı", m: "H5 Değerlendirme", l: [rol:B, M2, stretch]}
+  - {t: "Stretch: çoklu yemek", m: "H5 Değerlendirme", l: [rol:B, M2, stretch]}
+  - {t: "Anchoring ablation (önlemler açık/kapalı, α taraması)", m: "H5 Değerlendirme", l: [rol:C, M3, rapor]}
+  - {t: "Bandit ablation (hep top-k / hiç sorma / kural / bandit)", m: "H5 Değerlendirme", l: [rol:C, M4, rapor]}
+  # ---------- H6 ----------
+  - {t: "Rapor bölümleri", m: "H6 Rapor ve Demo", l: [hep-birlikte, rapor]}
+  - {t: "Demo senaryosu + prova (tartı ile birkaç örnek)", m: "H6 Rapor ve Demo", l: [hep-birlikte]}
+  - {t: "Lisans kontrolü (veri + model) ve LICENSE", m: "H6 Rapor ve Demo", l: [hep-birlikte]}
+  - {t: "Açık kaynak yayını v1.0", m: "H6 Rapor ve Demo", l: [hep-birlikte]}

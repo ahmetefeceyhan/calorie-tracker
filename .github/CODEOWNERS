@@ -1,0 +1,50 @@
+# Bir yolu değiştiren PR'a o yolun sahibi otomatik reviewer olarak eklenir.
+# SONRAKİ SATIR KAZANIR: genel kurallar üstte, özel olanlar altta.
+#
+# Roller (docs/IS_BOLUMU.md):
+#   A — Sistem ve Ajan       @ahmetefeceyhan
+#   B — Görüntü              @ROL_B_KULLANICI   ← GitHub kullanıcı adıyla değiştirin
+#   C — Öğrenme ve Karar     @ROL_C_KULLANICI   ← GitHub kullanıcı adıyla değiştirin
+#
+# B ve C'nin kullanıcı adları gelene kadar onların satırları yorum; o yollar şimdilik A'ya düşer.
+
+# --- Varsayılan: depo altyapısı, uygulama iskeleti ---
+*                                   @ahmetefeceyhan
+
+# --- Rol A: M5 ajan, M7 ekranlar, veri katmanı, entegrasyon ---
+/app/                               @ahmetefeceyhan
+/ml/src/kalori/m5_agent/            @ahmetefeceyhan
+
+# --- Rol B: M1 tanıma (eğitim + LiteRT + cihaz), M2 geometri ---
+# /ml/src/kalori/m1_recognition/    @ROL_B_KULLANICI
+# /ml/src/kalori/m2_geometry/       @ROL_B_KULLANICI
+# /ml/configs/m1.yaml               @ROL_B_KULLANICI
+# /ml/tests/test_m2.py              @ROL_B_KULLANICI
+# /app/lib/m1_recognition/          @ROL_B_KULLANICI
+# /app/lib/m2_geometry/             @ROL_B_KULLANICI
+# /app/test/m1_recognition/         @ROL_B_KULLANICI
+# /app/test/m2_geometry/            @ROL_B_KULLANICI
+
+# --- Rol C: M3 kişisel model, M4 politika, M6 besin, simülasyon (Python + Dart) ---
+# /ml/src/kalori/m3_personal/       @ROL_C_KULLANICI
+# /ml/src/kalori/m4_policy/         @ROL_C_KULLANICI
+# /ml/src/kalori/sim/               @ROL_C_KULLANICI
+# /ml/configs/m3.yaml               @ROL_C_KULLANICI
+# /ml/configs/m4.yaml               @ROL_C_KULLANICI
+# /ml/tests/test_m3.py              @ROL_C_KULLANICI
+# /ml/tests/test_m4.py              @ROL_C_KULLANICI
+# /app/lib/m3_personal/             @ROL_C_KULLANICI
+# /app/lib/m4_policy/               @ROL_C_KULLANICI
+# /app/lib/m6_nutrition/            @ROL_C_KULLANICI
+# /app/test/m3_personal/            @ROL_C_KULLANICI
+# /app/test/m4_policy/              @ROL_C_KULLANICI
+# /app/test/m6_nutrition/           @ROL_C_KULLANICI
+# /app/assets/nutrition/            @ROL_C_KULLANICI
+
+# --- Ortak: sözleşmeler ve modül arayüzleri — üç rol ---
+/contracts/                         @ahmetefeceyhan
+/app/lib/core/contracts.dart        @ahmetefeceyhan
+/app/lib/core/ports.dart            @ahmetefeceyhan
+# /contracts/                       @ahmetefeceyhan @ROL_B_KULLANICI @ROL_C_KULLANICI
+# /app/lib/core/contracts.dart      @ahmetefeceyhan @ROL_B_KULLANICI @ROL_C_KULLANICI
+# /app/lib/core/ports.dart          @ahmetefeceyhan @ROL_B_KULLANICI @ROL_C_KULLANICI

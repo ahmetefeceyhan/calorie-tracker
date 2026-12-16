@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GramPosterior",
+  "description": "M3 çıktısı. Slider varsayılanı = mean_g, sınırlar = [lo90_g, hi90_g].",
+  "type": "object",
+  "required": ["schema_version", "class_id", "mean_g", "lo90_g", "hi90_g", "log_mean", "log_std", "n_user_labels"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "class_id": {"type": "integer"},
+    "mean_g": {"type": "number", "exclusiveMinimum": 0},
+    "lo90_g": {"type": "number", "exclusiveMinimum": 0},
+    "hi90_g": {"type": "number", "exclusiveMinimum": 0},
+    "log_mean": {"type": "number"},
+    "log_std": {"type": "number", "exclusiveMinimum": 0},
+    "n_user_labels": {"type": "integer", "minimum": 0},
+    "knn_mean_g": {"type": ["number", "null"]},
+    "slider_start": {"enum": ["posterior", "class_prior"], "description": "anchoring önlemi (1)"}
+  }
+}

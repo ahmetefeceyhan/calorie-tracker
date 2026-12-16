@@ -1,0 +1,8 @@
+pca_dim: 8
+noise_var: 0.04          # slider etiketi gürültüsü (log-gram)
+noise_var_weighed: 0.005 # "bu öğünü tarttım" etiketi
+weak_label_var: 0.16     # slider'a dokunulmamış kayıt (anchoring önlemi 3)
+prior_var_user: 0.09     # δ_u öncül varyansı
+prior_var_user_class: 0.04
+class_prior_start_prob: 0.15  # anchoring önlemi 1: slider'ı sınıf öncülünden başlatma olasılığı
+default_plate_cm: 26

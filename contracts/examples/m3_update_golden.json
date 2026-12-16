@@ -1,0 +1,53 @@
+{
+  "_not": "Python ve Dart M3 uygulamaları bu girdiden aynı çıktıyı (1e-6 tolerans) üretmeli. Çıktılar Python ile üretilir: python -m kalori.m3_personal.make_golden",
+  "prior": {
+    "mean": [
+      5.3,
+      0.0
+    ],
+    "cov_diag": [
+      0.25,
+      0.25
+    ]
+  },
+  "noise_var": 0.04,
+  "observations": [
+    {
+      "x": [
+        1.0,
+        0.2
+      ],
+      "log_g": 5.5
+    },
+    {
+      "x": [
+        1.0,
+        -0.1
+      ],
+      "log_g": 5.2
+    },
+    {
+      "x": [
+        1.0,
+        0.0
+      ],
+      "log_g": 5.45
+    }
+  ],
+  "expected": {
+    "mean": [
+      5.3726744186046504,
+      0.2034883720930231
+    ],
+    "cov": [
+      [
+        0.012851897184822521,
+        -0.006119951040391677
+      ],
+      [
+        -0.006119951040391677,
+        0.193390452876377
+      ]
+    ]
+  }
+}

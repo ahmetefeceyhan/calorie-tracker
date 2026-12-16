@@ -1,0 +1,10 @@
+# Satır sonları her platformda LF (Windows'ta da)
+* text=auto eol=lf
+
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.pdf  binary
+*.tflite binary
+*.litertlm binary
+*.task binary

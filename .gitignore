@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+# Veri ve modeller (commit'lenmez)
+data/raw/
+data/processed/
+ml/runs/
+ml/checkpoints/
+*.pt
+*.pth
+*.safetensors
+*.tflite
+*.task
+*.litertlm
+*.bin
+wandb/
+# Flutter (pubspec.lock bir UYGULAMA için commit'lenir)
+app/.dart_tool/
+app/build/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/ios/Pods/
+app/ios/.symlinks/
+app/android/.gradle/
+app/android/local.properties
+*.iml
+.idea/
+.vscode/
+.DS_Store
+app/coverage/

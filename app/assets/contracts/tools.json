@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "_not": "M5 araç imzaları. FunctionGemma ve durum makinesi AYNI araçları çağırır. FunctionGemma'nın fonksiyon bildirimi formatına bu dosyadan çevrilir.",
+  "tools": [
+    {"name": "classify_image", "description": "Fotoğraftaki yemeği sınıflandırır.", "parameters": {"type": "object", "properties": {"photo_id": {"type": "string"}}, "required": ["photo_id"]}, "returns": "ClassifierOutput"},
+    {"name": "measure_geometry", "description": "Tabağı bulur, perspektifi düzeltir, yemek/tabak alan oranını ölçer.", "parameters": {"type": "object", "properties": {"photo_id": {"type": "string"}}, "required": ["photo_id"]}, "returns": "GeometryFeatures"},
+    {"name": "estimate_grams", "description": "Kişisel modelle gramaj tahmini ve %90 aralık.", "parameters": {"type": "object", "properties": {"photo_id": {"type": "string"}, "class_id": {"type": "integer"}}, "required": ["photo_id", "class_id"]}, "returns": "GramPosterior"},
+    {"name": "show_topk", "description": "Kullanıcıya en olası k yemeği çip olarak gösterir.", "parameters": {"type": "object", "properties": {"k": {"type": "integer", "minimum": 2, "maximum": 5}}, "required": ["k"]}, "returns": "{class_id:int|null, free_text:str|null}"},
+    {"name": "ask_user", "description": "Kullanıcıya soru sorar (tabak, porsiyon, yenilen miktar).", "parameters": {"type": "object", "properties": {"kind": {"enum": ["plate_size", "slider", "confirm", "free_text"]}, "text": {"type": "string"}, "slider_width": {"enum": ["narrow", "wide"]}}, "required": ["kind"]}, "returns": "{answer:any}"},
+    {"name": "lookup_nutrition", "description": "100 g besin değeri.", "parameters": {"type": "object", "properties": {"class_id": {"type": "integer"}, "name": {"type": "string"}}}, "returns": "{kcal, protein_g, carb_g, fat_g, fiber_g, source}"},
+    {"name": "log_meal", "description": "Öğünü günlüğe yazar.", "parameters": {"type": "object", "properties": {"class_id": {"type": "integer"}, "grams": {"type": "number"}, "eaten_fraction": {"type": "number", "minimum": 0, "maximum": 1, "default": 1}, "timestamp": {"type": "string"}}, "required": ["grams"]}, "returns": "MealLog"},
+    {"name": "update_personal_model", "description": "Etiketle M3 posterior'unu ve M4 ödülünü günceller.", "parameters": {"type": "object", "properties": {"meal_id": {"type": "string"}}, "required": ["meal_id"]}, "returns": "{ok:bool}"}
+  ]
+}
