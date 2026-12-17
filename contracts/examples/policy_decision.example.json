@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "action": "slider_narrow",
+  "context": {
+    "top1_prob": 0.91,
+    "margin12": 0.72,
+    "plate_found": true,
+    "posterior_log_std": 0.18,
+    "past_corrections": 0.1
+  },
+  "source": "rules"
+}
