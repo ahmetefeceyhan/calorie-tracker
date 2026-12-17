@@ -38,7 +38,7 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 - [ ] `core/ports.dart` + `contracts/` B ve C ile birlikte gözden geçirilip **v1 olarak donduruldu**
   → üç rolün onayı olan PR; `contracts-v1` tag'i
-- [ ] `core/contracts.dart` şemalarla tam eşleşiyor: eksik alanlar (`diameter_source`, `ellipse`, `knn_mean_g`, `slider_start`, `MealLog`), `fromJson`/`toJson`, enum ↔ snake_case eşlemesi
+- [x] `core/contracts.dart` şemalarla tam eşleşiyor: eksik alanlar (`diameter_source`, `ellipse`, `knn_mean_g`, `slider_start`, `MealLog`), `fromJson`/`toJson`, enum ↔ snake_case eşlemesi
   → her şema için `contracts/examples/` örneğini Dart'ta parse edip geri yazan test
 - [ ] `tools.json` ↔ `AgentTools` tutarlılık testi
   → araç adları ve zorunlu parametreler Dart arayüzüyle birebir; biri değişirse test kırılır

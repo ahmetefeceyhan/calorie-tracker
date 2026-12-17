@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "9a0e7b3c-1d2f-4e5a-8b6c-7d8e9f0a1b2c",
+  "timestamp": "2026-12-17T19:05:00.000Z",
+  "class_id": null,
+  "free_text_name": "ev yapımı mantı",
+  "grams": 300.0,
+  "label_type": "slider_untouched",
+  "nutrition": {
+    "kcal": 540.0,
+    "protein_g": 24.0,
+    "carb_g": 66.0,
+    "fat_g": 18.0
+  }
+}

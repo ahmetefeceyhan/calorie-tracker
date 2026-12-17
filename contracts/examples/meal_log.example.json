@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "5f1c2a9e-0b7d-4c1e-9a64-2d8f3b6e7c10",
+  "timestamp": "2026-12-17T12:30:00.000Z",
+  "class_id": 3,
+  "predicted_g": 250.0,
+  "grams": 270.0,
+  "label_type": "slider_moved",
+  "class_corrected": false,
+  "interaction": {
+    "taps": 3,
+    "seconds": 6.4
+  },
+  "nutrition": {
+    "kcal": 405.0,
+    "protein_g": 16.2,
+    "carb_g": 48.6,
+    "fat_g": 13.5,
+    "fiber_g": 5.4
+  },
+  "photo_path": "photos/5f1c2a9e.jpg"
+}
