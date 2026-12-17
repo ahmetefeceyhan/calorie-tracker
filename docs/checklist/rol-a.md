@@ -107,7 +107,10 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 ## Takvim
 
-17 Aralık'ta sıkıştırıldı (`docs/YOL_PLANI.md`): H1 17–20 Ara · H2 21–25 Ara · H3 26–30 Ara · **H4 MVP 31 Ara–4 Oca** ·
-H5 5–9 Oca · H6 10–13 Oca. Teslim tarihi kesinleşmedi (13 Ocak varsayılıyor).
-A için kritik yol: Faz 1 (ports v1) H1'de biterse B ve C kendi Dart portlarına beklemeden başlar; FunctionGemma işleri
-(Faz 4) uzun sürdüğü için test seti ve diyalog üretimi H3'te başlatılmalı.
+Teslim **30 Aralık** (kesinleşmedi) — `docs/YOL_PLANI.md`: H1 17–18 · H2 19–21 · H3 22–24 · **H4 MVP 25–27** · H5 28–29 · H6 30 Aralık.
+
+A için kritik yol:
+1. **18 Aralık akşamı:** Faz 1'in ilk maddesi — `ports.dart` + `contracts/` B ve C ile donmuş olmalı. Gecikirse B ve C'nin Dart portları kayar.
+2. **H2 (19–21):** FunctionGemma test seti elle yazılır, diyalog üretimi GPU'da başlatılır (Faz 4 uzun sürer; ekranlarla paralel koşar).
+3. **H3 (22–24):** durum makinesi tüm dallarıyla + SQLite → H4'te yalnızca gerçek modülleri bağlamak kalır.
+4. **H4 (25–27):** fine-tune + `flutter_edge_ai` entegrasyonu ve MVP aynı aşamada; MVP önceliklidir (LLM'siz akış her durumda çalışmalı).

@@ -3,7 +3,7 @@
 Yemeğin fotoğrafını çek → uygulama yemeği tanır → gramajı tahmin eder → slider ile onayla → öğün günlüğe yazılır.
 Her şey **telefonda** çalışır (iOS + Android); sunucu yok, API yok.
 
-> AID401 Fundamentals of Computer Vision grup projesi · Teslim: Ocak 2027 ortası
+> AID401 Fundamentals of Computer Vision grup projesi · Teslim: 30 Aralık 2026 (kesinleşmedi — bkz. [docs/YOL_PLANI.md](docs/YOL_PLANI.md))
 
 ## Üç katkı
 1. **Agentic akış (M5):** FunctionGemma 270M hangi CV aracının çağrılacağına ve kullanıcıya ne zaman soru sorulacağına karar verir. LLM yoksa ya da başarısız olursa aynı araçları deterministik bir durum makinesi çağırır.
