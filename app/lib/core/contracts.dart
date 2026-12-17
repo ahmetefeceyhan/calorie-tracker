@@ -450,3 +450,86 @@ class MealLog {
     if (photoPath != null) 'photo_path': photoPath,
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// M5: LLM ajanının gördüğü durum
+
+/// Yerel saat, dakika hassasiyetinde, saat dilimi eki yok: `2026-12-20T13:05`.
+/// Ajanın bağlamı ve `log_meal.timestamp` argümanı bu biçimi kullanır (model "dün akşam"ı buna göre hesaplar).
+String localMinute(DateTime t) {
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.year.toString().padLeft(4, '0')}-${two(t.month)}-${two(t.day)}T${two(t.hour)}:${two(t.minute)}';
+}
+
+/// `agent_context.candidates[]`
+class AgentCandidate {
+  final int classId;
+  final String name;
+  final double prob;
+  const AgentCandidate({required this.classId, required this.name, required this.prob});
+
+  factory AgentCandidate.fromJson(Json j) =>
+      AgentCandidate(classId: j['class_id'] as int, name: j['name'] as String, prob: _d(j['prob']));
+  Json toJson() => {'class_id': classId, 'name': name, 'prob': prob};
+}
+
+/// `agent_context.selected`: seçili yemek ve ekrandaki gramaj.
+class AgentSelection {
+  final int classId;
+  final String name;
+  final double grams, lo90G, hi90G;
+  const AgentSelection({
+    required this.classId,
+    required this.name,
+    required this.grams,
+    required this.lo90G,
+    required this.hi90G,
+  });
+
+  factory AgentSelection.fromJson(Json j) => AgentSelection(
+    classId: j['class_id'] as int,
+    name: j['name'] as String,
+    grams: _d(j['grams']),
+    lo90G: _d(j['lo90_g']),
+    hi90G: _d(j['hi90_g']),
+  );
+  Json toJson() => {'class_id': classId, 'name': name, 'grams': grams, 'lo90_g': lo90G, 'hi90_g': hi90G};
+}
+
+/// LLM ajanının her serbest metinde gördüğü durum. Eğitim verisindeki bağlamla birebir aynı biçimde yazılır
+/// (`ml/src/kalori/m5_agent/dialogs.py`); biri değişirse fine-tune edilmiş model cihazda başka bir girdi görür.
+class AgentContext {
+  final DateTime now;
+  final String? photoId;
+  final List<AgentCandidate> candidates;
+  final AgentSelection? selected;
+  final double plateDiameterCm;
+
+  const AgentContext({
+    required this.now,
+    required this.photoId,
+    required this.candidates,
+    required this.selected,
+    required this.plateDiameterCm,
+  });
+
+  factory AgentContext.fromJson(Json j) {
+    _checkVersion(j, 'AgentContext');
+    return AgentContext(
+      now: DateTime.parse(j['now'] as String),
+      photoId: j['photo_id'] as String?,
+      candidates: [for (final c in j['candidates'] as List) AgentCandidate.fromJson(_obj(c))],
+      selected: j['selected'] == null ? null : AgentSelection.fromJson(_obj(j['selected'])),
+      plateDiameterCm: _d(j['plate_diameter_cm']),
+    );
+  }
+
+  Json toJson() => {
+    'schema_version': schemaVersion,
+    'now': localMinute(now),
+    'photo_id': photoId,
+    'candidates': [for (final c in candidates) c.toJson()],
+    'selected': selected?.toJson(),
+    'plate_diameter_cm': plateDiameterCm,
+  };
+}

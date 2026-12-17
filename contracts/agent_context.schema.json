@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentContext",
+  "description": "M5 LLM ajanının her serbest metinde gördüğü durum. Eğitim verisi (Python) ve cihazdaki istem (Dart) bu nesneden AYNI biçimde üretilir. Zamanlar yerel saat, dakika hassasiyetinde, saat dilimi eki yok: modelin 'dün akşam' gibi ifadeleri hesaplaması için.",
+  "type": "object",
+  "required": ["schema_version", "now", "photo_id", "candidates", "selected", "plate_diameter_cm"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 1},
+    "now": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"},
+    "photo_id": {"type": ["string", "null"], "description": "Etkin fotoğraf; yoksa null"},
+    "candidates": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "Sınıflandırıcının top-k'sı, adlarıyla",
+      "items": {
+        "type": "object",
+        "required": ["class_id", "name", "prob"],
+        "additionalProperties": false,
+        "properties": {
+          "class_id": {"type": "integer", "minimum": 0},
+          "name": {"type": "string", "minLength": 1},
+          "prob": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    },
+    "selected": {
+      "description": "Seçili yemek ve ekrandaki gramaj; henüz seçilmediyse null",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "required": ["class_id", "name", "grams", "lo90_g", "hi90_g"],
+          "additionalProperties": false,
+          "properties": {
+            "class_id": {"type": "integer", "minimum": 0},
+            "name": {"type": "string", "minLength": 1},
+            "grams": {"type": "number", "exclusiveMinimum": 0},
+            "lo90_g": {"type": "number", "exclusiveMinimum": 0},
+            "hi90_g": {"type": "number", "exclusiveMinimum": 0}
+          }
+        }
+      ]
+    },
+    "plate_diameter_cm": {"type": "number", "exclusiveMinimum": 0}
+  }
+}

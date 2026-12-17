@@ -1,0 +1,95 @@
+# M5 — sentetik diyalog üretimi (generate_dialogs.py). Rol A.
+seed: 0
+n: 4000            # şablondan üretilen kayıt sayısı (parafrazlar bunun üstüne eklenir)
+val_frac: 0.1
+out_dir: data/processed
+
+# Kategori ağırlıkları (dialogs.CATEGORIES ile aynı adlar).
+weights:
+  confirm: 1.0
+  grams: 1.2
+  fraction: 1.2
+  time: 1.2
+  fraction_time: 0.8
+  correct_known: 1.2
+  correct_unknown: 1.0
+  addon: 0.8
+  nutrition: 0.8
+  alternatives: 0.6
+  plate: 0.6
+  unsure: 0.6
+  none: 0.6
+
+# contracts/classes.json boşken (B doldurana kadar) kullanılan yemek adları. Dolunca oradaki adlar kullanılır.
+# Model adları bağlamdan okuduğu için gerçek listeyle birebir aynı olmaları gerekmez.
+fallback_classes:
+  - Mercimek çorbası
+  - Ezogelin çorbası
+  - Kuru fasulye
+  - Pilav
+  - Bulgur pilavı
+  - Mantı
+  - Karnıyarık
+  - İmam bayıldı
+  - Yaprak sarma
+  - Biber dolması
+  - Lahmacun
+  - Pide
+  - Döner
+  - İskender
+  - Izgara köfte
+  - Menemen
+  - Börek
+  - Çiğ köfte
+  - Hünkar beğendi
+  - Taze fasulye
+  - Nohut
+  - Baklava
+  - Sütlaç
+  - Musakka
+  - Tavuk sote
+
+# Sınıf listesinde olmayan yemekler ("hiçbiri" yolu → lookup_nutrition(name)).
+extra_dishes:
+  - kısır
+  - tantuni
+  - künefe
+  - mücver
+  - etli ekmek
+  - kumpir
+  - simit
+  - gözleme
+  - patates kızartması
+  - fırın makarna
+  - şakşuka
+  - kabak tatlısı
+  - hamsi tava
+  - tarhana çorbası
+  - yayla çorbası
+  - kokoreç
+
+# Yemeğe eklenen şeyler (addon → lookup_nutrition(name)).
+addon_items:
+  - yoğurt
+  - ayran
+  - ekmek
+  - salata
+  - cacık
+  - turşu
+  - zeytinyağı
+  - tereyağı
+  - kola
+  - limonata
+  - beyaz peynir
+  - zeytin
+  - haşlanmış yumurta
+  - pul biber
+  - acı sos
+  - lavaş
+
+# İsteğe bağlı: GPU'daki büyük açık model (OpenAI uyumlu uç nokta, ör. vLLM) ile parafraz.
+paraphrase:
+  url: null          # ör. http://localhost:8000/v1
+  model: null        # ör. Qwen/Qwen3-32B-Instruct
+  per_record: 2
+  fraction: 0.5      # şablon kayıtlarının bu kadarı parafraz edilir
