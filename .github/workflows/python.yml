@@ -2,15 +2,16 @@ name: python
 on:
   push:
     branches: [main]
+  # Filtre YOK: branch korumasında zorunlu işler her PR'da çalışmalı, yoksa PR sonsuza kadar bekler.
   pull_request:
-    paths: ["ml/**", "contracts/**", ".github/workflows/python.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
+  # İş adı branch korumasında "zorunlu kontrol" olarak seçilir: benzersiz olmalı.
+  python-test:
     runs-on: ubuntu-latest
     defaults:
       run:

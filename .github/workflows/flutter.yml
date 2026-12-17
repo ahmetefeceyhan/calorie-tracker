@@ -2,15 +2,16 @@ name: flutter
 on:
   push:
     branches: [main]
+  # Filtre YOK: branch korumasında zorunlu işler her PR'da çalışmalı, yoksa PR sonsuza kadar bekler.
   pull_request:
-    paths: ["app/**", "contracts/**", "scripts/sync_contracts.sh", ".github/workflows/flutter.yml"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  test:
+  # İş adları branch korumasında "zorunlu kontrol" olarak seçilir: benzersiz olmalı, değiştirilirse ayar da güncellenir.
+  flutter-test:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -30,7 +31,7 @@ jobs:
       - run: flutter test
 
   android:
-    needs: test
+    needs: flutter-test
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,8 +55,10 @@ jobs:
           path: app/build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 14
 
+  # macOS dakikası private repoda 10 kat sayılır → iOS build yalnızca main'e merge sonrası çalışır, PR'da zorunlu değil.
   ios:
-    needs: test
+    needs: flutter-test
+    if: github.event_name == 'push'
     runs-on: macos-latest
     defaults:
       run:
