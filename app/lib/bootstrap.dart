@@ -5,24 +5,11 @@
 library;
 
 import 'core/fakes.dart';
-import 'core/ports.dart';
+import 'core/services.dart';
+import 'data/meal_repository.dart';
 import 'm4_policy/bandit.dart';
 
-class AppServices {
-  final FoodClassifier classifier;
-  final GeometryEstimator geometry;
-  final PortionModel portion;
-  final QuestionPolicy policy;
-  final NutritionTable nutrition;
-
-  const AppServices({
-    required this.classifier,
-    required this.geometry,
-    required this.portion,
-    required this.policy,
-    required this.nutrition,
-  });
-}
+export 'core/services.dart';
 
 /// Şu an: M4 kural politikası gerçek, diğerleri sahte.
 Future<AppServices> bootstrap() async {
@@ -32,6 +19,7 @@ Future<AppServices> bootstrap() async {
     portion: FakePortionModel(), // M3 (C) hazır olunca: PersonalGramModel
     policy: const RulePolicy(), // M4 (C): bandit hazır olunca LinTS
     nutrition: const FakeNutritionTable(), // M6 (C) hazır olunca: CSV tablosu
+    meals: InMemoryMealRepository(), // A, #19: SQLite
   );
   await services.classifier.load();
   await services.nutrition.load();
