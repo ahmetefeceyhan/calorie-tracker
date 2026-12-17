@@ -77,6 +77,8 @@ python -m kalori.m5_agent.generate_dialogs \
 ```
 
 - Ayarlar: `ml/configs/m5.yaml` (kayıt sayısı, kategori ağırlıkları, yemek/ek listeleri).
+- Parafraz #28'in Colab oturumunda (ücretsiz T4 yeter), fine-tune'dan hemen önce yapılır: önce 7–8B bir model
+  `vllm serve` ile açılır, parafraz üretilir, model kapatılıp aynı oturumda fine-tune başlar.
 - Parafraz için OpenAI uyumlu bir uç nokta gerekir (ör. GPU'da `vllm serve <model>`). Parafrazlar çağrıları
   değiştirmez. Yemek adını, sayıyı ya da oran/zaman ifadesini korumayan parafraz atılır.
 - Çıktı: `data/processed/agent_dialogs_{train,val}.jsonl`. Commit'lenmez; aynı ayarla yeniden üretilebilir.
