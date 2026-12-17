@@ -1,4 +1,4 @@
-"""Genel gramaj öncülü: FPB + Nutrition5k'dan μ_c, β_c, σ²_c fit'i (Rol C, Hafta 2).
+"""Genel gramaj öncülü: FPB + Nutrition5k'dan μ_c, β_c, σ²_c fit'i (Rol C, H2).
 
 TODO:
   1. FPB/N5k sınıflarını TurkishFoods-25'e eşleyen tabloyu yaz: configs/class_map.yaml
@@ -10,7 +10,7 @@ TODO:
 
 
 def main() -> None:
-    raise NotImplementedError("Hafta 2 — Rol C")
+    raise NotImplementedError("H2 — Rol C")
 
 
 if __name__ == "__main__":

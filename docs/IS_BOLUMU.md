@@ -5,9 +5,9 @@ PR'ları en az bir başka kişi inceler. Sahiplik `.github/CODEOWNERS` ile uygul
 
 | Rol | Kişi | Modüller | Ana çıktılar | Ayrıntılı checklist |
 |---|---|---|---|---|
-| **A — Sistem ve Ajan** | _(isim)_ | M5, M7, entegrasyon | Flutter uygulaması, modül arayüzleri + bağlama, SQLite, durum makinesi, FunctionGemma fine-tune + `flutter_edge_ai`, iOS/Android CI, ölçümler, demo | [rol-a.md](checklist/rol-a.md) |
-| **B — Görüntü** | _(isim)_ | M1 (tamamı, LiteRT dahil), M2 | SigLIP2 fine-tune + kalibrasyon, LiteRT dönüşümü + quantization, cihazda sınıflandırıcı, tabak/yemek geometrisi (Python → Dart) | [rol-b.md](checklist/rol-b.md) |
-| **C — Öğrenme ve Karar** | _(isim)_ | M3, M4 (tamamı, Dart dahil), M6, simülasyon | Genel öncül, kişisel Bayesçi model, k-NN, bandit, simülatör, besin tablosu, M3/M4 Dart portları | [rol-c.md](checklist/rol-c.md) |
+| **A — Sistem ve Ajan** | @ahmetefeceyhan | M5, M7, entegrasyon | Flutter uygulaması, modül arayüzleri + bağlama, SQLite, durum makinesi, FunctionGemma fine-tune + `flutter_edge_ai`, iOS/Android CI, ölçümler, demo | [rol-a.md](checklist/rol-a.md) |
+| **B — Görüntü** | @AbdullahCaber | M1 (tamamı, LiteRT dahil), M2 | SigLIP2 fine-tune + kalibrasyon, LiteRT dönüşümü + quantization, cihazda sınıflandırıcı, tabak/yemek geometrisi (Python → Dart) | [rol-b.md](checklist/rol-b.md) |
+| **C — Öğrenme ve Karar** | @solakoglukoray | M3, M4 (tamamı, Dart dahil), M6, simülasyon | Genel öncül, kişisel Bayesçi model, k-NN, bandit, simülatör, besin tablosu, M3/M4 Dart portları | [rol-c.md](checklist/rol-c.md) |
 
 ### Değişiklik kaydı
 - **16 Aralık 2026:** LiteRT ile ilgili her şey (dönüşüm, quantization, cihazda çıkarım, hız denemesi) A → **B**.
@@ -26,8 +26,8 @@ Her rol diğerlerine **arayüz** teslim eder, kod içine girmez (`docs/YAPI.md` 
 | `NutritionTable` | C | A (M5, günlük) | `FakeNutritionTable` |
 
 ## Ortak kurallar
-- **Hafta 1'de arayüzler donar** (`contracts/` + `app/lib/core/ports.dart`). Değişiklik = ayrı PR + diğer iki kişinin onayı + `schema_version` artışı.
+- **H1'de (18 Aralık akşamı) arayüzler donar** (`contracts/` + `app/lib/core/ports.dart`). Değişiklik = ayrı PR + diğer iki kişinin onayı + `schema_version` artışı.
 - Herkes kendi modülünün birim testlerini ve `docs/rapor/` altındaki bölümünü yazar.
 - Python ↔ Dart eşdeğerliği: M1 (ön işleme/logit), M2, M3, M4 için `contracts/examples/` altındaki girdi/çıktı çiftleri iki tarafta da test edilir ("golden" testler). Portu yapan, modülün sahibidir.
-- Haftalık 30 dk senkron (öneri: Pazar akşamı): biten / takılan / arayüz değişiklikleri → `docs/toplanti-notlari.md`.
+- Her gün 15 dk senkron: biten / takılan / arayüz değişiklikleri → `docs/toplanti-notlari.md`.
 - Kimse kimseyi beklemez: uygulama `core/fakes.dart` ile baştan sona çalışır, Python tarafı sözleşmelere uyan sahte veriyle.

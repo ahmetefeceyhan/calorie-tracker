@@ -1,4 +1,4 @@
-"""FunctionGemma için sentetik diyalog üretimi (Rol A, Hafta 4).
+"""FunctionGemma için sentetik diyalog üretimi (Rol A, H3'te başlar).
 
 Ekibin GPU'sunda daha büyük açık bir modelle: (bağlam JSON'ları + kullanıcı serbest metni) → beklenen araç çağrıları.
 Örnek serbest metinler: "yarısını yedim", "üstüne yoğurt ekledim", "bunu dün akşam yedim", "bu mercimek değil ezogelin".

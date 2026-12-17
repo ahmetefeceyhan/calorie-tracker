@@ -1,4 +1,4 @@
-// TODO (Hafta 4, Rol C): ml/src/kalori/m4_policy/bandit.py — LinTS portu (QuestionPolicy'yi uygular).
+// TODO (H4, Rol C): ml/src/kalori/m4_policy/bandit.py — LinTS portu (QuestionPolicy'yi uygular).
 import '../core/contracts.dart';
 import '../core/ports.dart';
 

@@ -22,15 +22,15 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
   → uygulama tüm modüller sahteyken açılıyor, `test/core/fakes_test.dart` yeşil
 - [ ] `main` branch'ini oluştur, bu iskeleti PR ile `main`'e al
 - [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CI yeşil, CODEOWNERS onayı
-- [ ] B ve C'yi collaborator olarak ekle; `.github/CODEOWNERS`'taki `@ROL_B_KULLANICI` / `@ROL_C_KULLANICI` satırlarını doldur ve aç
-- [ ] `docs/IS_BOLUMU.md` tablosuna isimleri yaz
+- [x] B (@AbdullahCaber) ve C (@solakoglukoray) collaborator olarak davet edildi; CODEOWNERS ve `docs/IS_BOLUMU.md` dolduruldu
+- [ ] C davetini kabul etti → C'nin issue'ları (`rol:C`) ona atandı
 - [x] `flutter create . --platforms=ios,android --project-name kalori_ajan --org io.github.ahmetefeceyhan` → `android/`, `ios/`
   → minSdk / iOS deployment target `docs/YAPI.md`'ye yazıldı; uygulama açılış testi (`test/m7_app/app_smoke_test.dart`) yeşil
 - [ ] Gerçek cihazda / emülatörde boş uygulama açılıyor (Android + iPhone)
 - [x] CI'da `android` (debug APK, artifact olarak) ve `ios` (simulator) job'ları açıldı
   → ilk PR'da GitHub Actions'ta üç job da yeşil olmalı
-- [ ] `python scripts/create_issues.py --repo ahmetefeceyhan/calorie-tracker` → label, milestone, issue'lar
-  → önce `--dry-run`; milestone tarihleri yeni takvime göre güncellenmiş olmalı (bkz. "Takvim" notu)
+- [x] `scripts/issues.yaml` → 16 label, 6 milestone, 41 issue oluşturuldu; A ve B'nin issue'ları atandı
+- [x] Milestone tarihleri sıkıştırılmış takvime göre güncellendi (bkz. "Takvim")
 
 ## Faz 1 — Entegrasyon omurgası (contracts v1 ile birlikte)
 
@@ -105,7 +105,12 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - Kalıcılık: `toJson()` çıktılarını saklamak ve açılışta geri yüklemek. (Geri yükleme için ports'a `fromJson` eşdeğeri — Faz 1'de C ile kararlaştır.)
 - Cihaz: build'ler, gerçek cihazda test, ölçümler.
 
-## Takvim notu
+## Takvim
 
-`docs/YOL_PLANI.md` Hafta 1 (3–9 Ara) ve Hafta 2 (10–16 Ara) ile başlıyor; bugün 16 Aralık ve depo yeni kuruluyor.
-Teslim Ocak ortası sabitse planın sıkıştırılması gerekiyor — ekipçe karar verilip `YOL_PLANI.md` ve `scripts/issues.yaml` tarihleri güncellenmeli.
+Teslim **30 Aralık** (kesinleşmedi) — `docs/YOL_PLANI.md`: H1 17–18 · H2 19–21 · H3 22–24 · **H4 MVP 25–27** · H5 28–29 · H6 30 Aralık.
+
+A için kritik yol:
+1. **18 Aralık akşamı:** Faz 1'in ilk maddesi — `ports.dart` + `contracts/` B ve C ile donmuş olmalı. Gecikirse B ve C'nin Dart portları kayar.
+2. **H2 (19–21):** FunctionGemma test seti elle yazılır, diyalog üretimi GPU'da başlatılır (Faz 4 uzun sürer; ekranlarla paralel koşar).
+3. **H3 (22–24):** durum makinesi tüm dallarıyla + SQLite → H4'te yalnızca gerçek modülleri bağlamak kalır.
+4. **H4 (25–27):** fine-tune + `flutter_edge_ai` entegrasyonu ve MVP aynı aşamada; MVP önceliklidir (LLM'siz akış her durumda çalışmalı).

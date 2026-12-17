@@ -1,4 +1,4 @@
-"""Sanal kullanıcı simülatörü (Rol C, Hafta 2).
+"""Sanal kullanıcı simülatörü (Rol C, H2).
 
 FPB'deki aynı yemeğin farklı porsiyon/açı serileri ve Nutrition5k tabakları "kullanıcı" gruplarına bölünür.
 Her kullanıcının sabit bir tabak çapı hatası (log uzayında sapma) ve anchoring ağırlığı α vardır:

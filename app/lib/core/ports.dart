@@ -5,7 +5,7 @@
 /// Böylece her rol kendi modülünü diğerlerini beklemeden geliştirir; o modül hazır olana kadar
 /// `lib/core/fakes.dart` içindeki sahte sürüm kullanılır.
 ///
-/// Bu dosya `contracts/` ile birlikte donar (Hafta 1): değişiklik = ayrı PR + üç rolün onayı.
+/// Bu dosya `contracts/` ile birlikte donar (H1): değişiklik = ayrı PR + üç rolün onayı.
 library;
 
 import 'contracts.dart';
