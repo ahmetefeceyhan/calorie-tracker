@@ -22,15 +22,15 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
   → uygulama tüm modüller sahteyken açılıyor, `test/core/fakes_test.dart` yeşil
 - [ ] `main` branch'ini oluştur, bu iskeleti PR ile `main`'e al
 - [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CI yeşil, CODEOWNERS onayı
-- [ ] B ve C'yi collaborator olarak ekle; `.github/CODEOWNERS`'taki `@ROL_B_KULLANICI` / `@ROL_C_KULLANICI` satırlarını doldur ve aç
-- [ ] `docs/IS_BOLUMU.md` tablosuna isimleri yaz
+- [x] B (@AbdullahCaber) ve C (@solakoglukoray) collaborator olarak davet edildi; CODEOWNERS ve `docs/IS_BOLUMU.md` dolduruldu
+- [ ] C davetini kabul etti → C'nin issue'ları (`rol:C`) ona atandı
 - [x] `flutter create . --platforms=ios,android --project-name kalori_ajan --org io.github.ahmetefeceyhan` → `android/`, `ios/`
   → minSdk / iOS deployment target `docs/YAPI.md`'ye yazıldı; uygulama açılış testi (`test/m7_app/app_smoke_test.dart`) yeşil
 - [ ] Gerçek cihazda / emülatörde boş uygulama açılıyor (Android + iPhone)
 - [x] CI'da `android` (debug APK, artifact olarak) ve `ios` (simulator) job'ları açıldı
   → ilk PR'da GitHub Actions'ta üç job da yeşil olmalı
-- [ ] `python scripts/create_issues.py --repo ahmetefeceyhan/calorie-tracker` → label, milestone, issue'lar
-  → önce `--dry-run`; milestone tarihleri yeni takvime göre güncellenmiş olmalı (bkz. "Takvim" notu)
+- [x] `scripts/issues.yaml` → 16 label, 6 milestone, 41 issue oluşturuldu; A ve B'nin issue'ları atandı
+- [ ] Milestone tarihleri yeni takvime göre güncellendi (bkz. "Takvim" notu)
 
 ## Faz 1 — Entegrasyon omurgası (contracts v1 ile birlikte)
 

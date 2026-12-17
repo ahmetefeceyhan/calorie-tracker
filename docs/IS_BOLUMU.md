@@ -5,9 +5,9 @@ PR'ları en az bir başka kişi inceler. Sahiplik `.github/CODEOWNERS` ile uygul
 
 | Rol | Kişi | Modüller | Ana çıktılar | Ayrıntılı checklist |
 |---|---|---|---|---|
-| **A — Sistem ve Ajan** | _(isim)_ | M5, M7, entegrasyon | Flutter uygulaması, modül arayüzleri + bağlama, SQLite, durum makinesi, FunctionGemma fine-tune + `flutter_edge_ai`, iOS/Android CI, ölçümler, demo | [rol-a.md](checklist/rol-a.md) |
-| **B — Görüntü** | _(isim)_ | M1 (tamamı, LiteRT dahil), M2 | SigLIP2 fine-tune + kalibrasyon, LiteRT dönüşümü + quantization, cihazda sınıflandırıcı, tabak/yemek geometrisi (Python → Dart) | [rol-b.md](checklist/rol-b.md) |
-| **C — Öğrenme ve Karar** | _(isim)_ | M3, M4 (tamamı, Dart dahil), M6, simülasyon | Genel öncül, kişisel Bayesçi model, k-NN, bandit, simülatör, besin tablosu, M3/M4 Dart portları | [rol-c.md](checklist/rol-c.md) |
+| **A — Sistem ve Ajan** | @ahmetefeceyhan | M5, M7, entegrasyon | Flutter uygulaması, modül arayüzleri + bağlama, SQLite, durum makinesi, FunctionGemma fine-tune + `flutter_edge_ai`, iOS/Android CI, ölçümler, demo | [rol-a.md](checklist/rol-a.md) |
+| **B — Görüntü** | @AbdullahCaber | M1 (tamamı, LiteRT dahil), M2 | SigLIP2 fine-tune + kalibrasyon, LiteRT dönüşümü + quantization, cihazda sınıflandırıcı, tabak/yemek geometrisi (Python → Dart) | [rol-b.md](checklist/rol-b.md) |
+| **C — Öğrenme ve Karar** | @solakoglukoray | M3, M4 (tamamı, Dart dahil), M6, simülasyon | Genel öncül, kişisel Bayesçi model, k-NN, bandit, simülatör, besin tablosu, M3/M4 Dart portları | [rol-c.md](checklist/rol-c.md) |
 
 ### Değişiklik kaydı
 - **16 Aralık 2026:** LiteRT ile ilgili her şey (dönüşüm, quantization, cihazda çıkarım, hız denemesi) A → **B**.
