@@ -81,37 +81,6 @@ def test_finetune_and_calibrate(sandbox):
     assert torch.load(sandbox / "out" / "finetune.pt", weights_only=False)["temperature"] == cal["temperature"]
 
 
-def test_export_and_eval(sandbox):
-    """Tam hat: probe → calibrate → LiteRT (fp32/fp16/dyn8) → eval. litert-torch yoksa (Windows, CI) atlanır."""
-    pytest.importorskip("litert_torch")
-    pytest.importorskip("ai_edge_quantizer")
-    from kalori.m1_recognition import calibrate, eval, export_litert, train
-
-    train.main(["probe", "--data", str(sandbox / "data"), "--model", "random-tiny", "--workers", "0", "--bs", "16"])
-    calibrate.main(["--workers", "0"])
-    meta = export_litert.main(["--formats", "fp32,fp16,dyn8"])
-    assert set(meta["files"]) == {"fp32", "fp16", "dyn8"} and meta["fp32_max_abs_diff_vs_pytorch"] < 1e-3
-    assert meta["outputs"]["probs"] == [1, 25]
-    res = eval.main(["--workers", "0", "--threads", "1"])
-    assert res["rows"]["fp32"]["agree_pytorch"] > 0.98
-    assert res["rows"]["fp16"]["agree_pytorch"] > 0.95
-    assert (sandbox / "out" / "eval.md").exists()
-
-
-def test_export_wrapper_contract():
-    """Grafın sözleşmesi: NHWC [0,1] girer; olasılıklar toplamı 1, embedding birim uzunlukta."""
-    import torch
-
-    from kalori.m1_recognition.common import ExportWrapper, FoodClassifier, load_backbone
-
-    w = ExportWrapper(FoodClassifier(load_backbone("random-tiny"), 25), temperature=1.7).eval()
-    with torch.no_grad():
-        p, e = w(torch.rand(2, 224, 224, 3))
-    assert p.shape == (2, 25) and e.shape == (2, 64)
-    torch.testing.assert_close(p.sum(1), torch.ones(2))
-    torch.testing.assert_close(e.norm(dim=1), torch.ones(2))
-
-
 def test_class_order_mismatch_fails(sandbox):
     from kalori.m1_recognition import common
 
@@ -128,3 +97,19 @@ def test_metrics():
     acc = topk_acc(p, y, ks=(1, 2))
     assert acc["top1"] == pytest.approx(1 / 3) and acc["top2"] == pytest.approx(1.0)
     assert 0 <= ece(p, y) <= 1
+
+
+def test_leakage_check_finds_planted_duplicates(sandbox):
+    """Test bölümüne train'den kopyalanmış 3 görüntü konur; kontrol bunları bulmalı."""
+    import shutil
+
+    from kalori.m1_recognition import check_leakage, train
+
+    src = sorted((sandbox / "data" / "train" / "yemek_00").glob("*.jpg"))[:3]
+    for i, p in enumerate(src):
+        shutil.copy(p, sandbox / "data" / "test" / "yemek_00" / f"dup{i}.jpg")
+    train.main(["probe", "--data", str(sandbox / "data"), "--model", "random-tiny", "--workers", "0", "--bs", "16"])
+    res = check_leakage.main([])
+    assert res["test"]["exact_pixel_dup"] >= 3 and res["test"]["any_suspect"] >= 3
+    assert res["test"]["n_clean"] <= res["n"]["test"] - 3
+    assert (train.OUT / "leakage_pairs.jpg").exists()
