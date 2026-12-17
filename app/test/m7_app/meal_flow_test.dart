@@ -1,0 +1,184 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kalori_ajan/bootstrap.dart';
+import 'package:kalori_ajan/core/contracts.dart';
+import 'package:kalori_ajan/m5_agent/tools.dart';
+import 'package:kalori_ajan/m7_app/app.dart';
+import 'package:kalori_ajan/m7_app/class_names.dart';
+import 'package:kalori_ajan/m7_app/photo_capture.dart';
+import 'package:kalori_ajan/m7_app/screens/camera_screen.dart';
+import 'package:kalori_ajan/m7_app/screens/dialogs.dart';
+import 'package:kalori_ajan/m7_app/screens/result_screen.dart';
+import 'package:kalori_ajan/m7_app/screens/slider_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Kamera yerine sabit bir yol döner (dosya yok: sonuç ekranı yer tutucu gösterir).
+class FakeCapture implements PhotoCapture {
+  final String? path;
+  final origins = <PhotoOrigin>[];
+  FakeCapture([this.path = '/yok/tabak.jpg']);
+
+  @override
+  Future<String?> capture(PhotoOrigin origin) async {
+    origins.add(origin);
+    return path;
+  }
+}
+
+void main() {
+  late AppServices services;
+  const names = ClassNames(['A', 'B', 'C', 'Kuru fasulye', 'D', 'E', 'F', 'Pilav']);
+
+  setUp(() async => services = await bootstrap());
+
+  Future<void> open(WidgetTester tester, PhotoCapture capture) async {
+    await tester.pumpWidget(KaloriApp(services: services, names: names, capture: capture));
+    await tester.tap(find.byKey(CameraScreen.cameraKey));
+    await tester.pumpAndSettle();
+  }
+
+  // Sahte sınıflandırıcı: top-1 = 3 (0.62) < 0.85 → kural politikası top-k sorar.
+  testWidgets('fotoğraf → top-k çipleri → seçim → slider → öğün kaydedilir', (tester) async {
+    final capture = FakeCapture();
+    await open(tester, capture);
+
+    expect(capture.origins, [PhotoOrigin.camera]);
+    expect(find.byType(ResultScreen), findsOneWidget);
+    expect(find.text('Kuru fasulye'), findsOneWidget);
+    expect(find.text('Pilav'), findsOneWidget);
+    expect(find.text('Sınıf 12'), findsOneWidget); // adı listede olmayan sınıf
+    expect(find.text('62'), findsOneWidget); // güven yüzdesi
+
+    await tester.tap(find.byKey(ResultScreen.chipKey(7)));
+    await tester.pumpAndSettle();
+    // Sahte posterior: log_std 0.2 ≥ 0.10 → geniş slider.
+    expect(find.byType(SliderScreen), findsOneWidget);
+    expect(find.text('250 g'), findsOneWidget);
+
+    await tester.tap(find.byKey(SliderScreen.saveKey));
+    await tester.pumpAndSettle();
+
+    final meals = await services.meals.all();
+    expect(meals, hasLength(1));
+    final m = meals.single;
+    expect(m.classId, 7);
+    expect(m.classCorrected, isTrue);
+    expect(m.grams, 250);
+    expect(m.labelType, LabelType.sliderUntouched);
+    expect(m.photoPath, '/yok/tabak.jpg');
+    expect(m.nutrition.kcal, closeTo(375, 1e-9)); // 150 kcal/100 g × 2.5
+    expect(find.byType(CameraScreen), findsOneWidget);
+    expect(find.text('Pilav · 250 g · 375 kcal kaydedildi'), findsOneWidget);
+  });
+
+  testWidgets('slider oynatılırsa etiket slider_moved', (tester) async {
+    await open(tester, FakeCapture());
+    await tester.tap(find.byKey(ResultScreen.chipKey(3)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider), const Offset(60, 0));
+    await tester.tap(find.byKey(SliderScreen.saveKey));
+    await tester.pumpAndSettle();
+
+    final m = (await services.meals.all()).single;
+    expect(m.labelType, LabelType.sliderMoved);
+    expect(m.grams, isNot(250));
+    expect(m.classCorrected, isFalse);
+  });
+
+  testWidgets('"Hiçbiri" serbest metin sorar', (tester) async {
+    await open(tester, FakeCapture());
+    await tester.tap(find.byKey(ResultScreen.noneKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Bu yemek ne?'), findsOneWidget);
+
+    // Boş metin kabul edilmez.
+    await tester.tap(find.text('Tamam'));
+    await tester.pumpAndSettle();
+    expect(find.text('Boş bırakılamaz'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'mercimek köftesi');
+    await tester.tap(find.text('Tamam'));
+    await tester.pumpAndSettle();
+    // TODO(#20): serbest metin yolu. Şimdilik durum makinesi top-1 ile slider'a devam ediyor.
+    expect(find.byType(SliderScreen), findsOneWidget);
+  });
+
+  testWidgets('sonuç ekranında geri → öğün yazılmaz, kamera ekranına dönülür', (tester) async {
+    await open(tester, FakeCapture());
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(await services.meals.all(), isEmpty);
+    expect(find.byType(CameraScreen), findsOneWidget);
+    expect(find.text('Kaydedilmedi.'), findsOneWidget);
+  });
+
+  testWidgets('kameradan vazgeçilirse ajan çalışmaz', (tester) async {
+    final capture = FakeCapture(null);
+    await tester.pumpWidget(KaloriApp(services: services, names: names, capture: capture));
+    await tester.tap(find.byKey(CameraScreen.galleryKey));
+    await tester.pumpAndSettle();
+
+    expect(capture.origins, [PhotoOrigin.gallery]);
+    expect(find.byType(ResultScreen), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  test('geniş slider aralığı lo90/hi90 dışına taşar, ortalamayı içerir', () {
+    const post = GramPosterior(
+      classId: 1,
+      meanG: 250,
+      lo90G: 180,
+      hi90G: 340,
+      logMean: 5.5,
+      logStd: 0.2,
+      nUserLabels: 0, //
+    );
+    expect(SliderScreen.range(post, SliderWidth.narrow), (180, 340));
+    expect(SliderScreen.range(post, SliderWidth.wide), (90, 510));
+    const broken = GramPosterior(
+      classId: 1,
+      meanG: 400,
+      lo90G: 180,
+      hi90G: 340,
+      logMean: 6,
+      logStd: 0.2,
+      nUserLabels: 0, //
+    );
+    expect(SliderScreen.range(broken, SliderWidth.narrow), (180, 400));
+  });
+
+  test('tabak çapı girdisi', () {
+    expect(parseCm('26'), 26);
+    expect(parseCm(' 26,5 '), 26.5);
+    expect(parseCm('9'), isNull);
+    expect(parseCm('abc'), isNull);
+  });
+
+  test('sınıf adları: Türkçe büyük harf, eksikse "Sınıf N"', () async {
+    final bundle = _JsonBundle('{"schema_version":1,"classes":["ispanak","ıspanak_2","kuru_fasulye"]}');
+    final n = await ClassNames.load(bundle);
+    expect(n.of(0), 'İspanak');
+    expect(n.of(1), 'Ispanak 2');
+    expect(n.of(2), 'Kuru fasulye');
+    expect(n.of(3), 'Sınıf 3');
+    expect(n.of(-1), 'Sınıf -1');
+  });
+
+  test('gerçek classes.json yüklenir', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final n = await ClassNames.load(rootBundle);
+    expect(n.of(0), isNotEmpty);
+  });
+}
+
+class _JsonBundle extends CachingAssetBundle {
+  final String json;
+  _JsonBundle(this.json);
+
+  @override
+  Future<ByteData> load(String key) async => ByteData.sublistView(Uint8List.fromList(json.codeUnits));
+
+  @override
+  Future<String> loadString(String key, {bool cache = true}) async => json;
+}
