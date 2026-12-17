@@ -51,7 +51,14 @@ def test_example_matches_schema(p):
     name = p.name.removesuffix(".example.json")
     schema_name = next(
         s
-        for s in ("classifier_output", "geometry_features", "gram_posterior", "policy_decision", "meal_log")
+        for s in (
+            "classifier_output",
+            "geometry_features",
+            "gram_posterior",
+            "policy_decision",
+            "meal_log",
+            "agent_context",
+        )
         if name == s or name.startswith(s + "_")
     )
     validate(schema_name, json.loads(p.read_text(encoding="utf-8")))
