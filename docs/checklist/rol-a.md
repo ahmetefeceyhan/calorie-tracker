@@ -40,9 +40,9 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
   → üç rolün onayı olan PR; `contracts-v1` tag'i
 - [x] `core/contracts.dart` şemalarla tam eşleşiyor: eksik alanlar (`diameter_source`, `ellipse`, `knn_mean_g`, `slider_start`, `MealLog`), `fromJson`/`toJson`, enum ↔ snake_case eşlemesi
   → her şema için `contracts/examples/` örneğini Dart'ta parse edip geri yazan test
-- [ ] `tools.json` ↔ `AgentTools` tutarlılık testi
+- [x] `tools.json` ↔ `AgentTools` tutarlılık testi
   → araç adları ve zorunlu parametreler Dart arayüzüyle birebir; biri değişirse test kırılır
-- [ ] `AgentTools`'un gerçek implementasyonu (ports'ları ekranlara ve veritabanına bağlayan katman)
+- [x] `AgentTools`'un gerçek implementasyonu (ports'ları ekranlara ve veritabanına bağlayan katman)
   → sahte modüllerle fotoğraf → günlük akışı uçtan uca çalışıyor
 
 ## Faz 2 — M7: ekranlar ve veri (LLM'siz akış)

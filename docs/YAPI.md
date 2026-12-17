@@ -44,15 +44,17 @@ app/lib/
 ├── core/                  ORTAK — üç rolün onayıyla değişir
 │   ├── contracts.dart     contracts/*.schema.json'ın Dart veri sınıfları
 │   ├── ports.dart         Modül arayüzleri: FoodClassifier, GeometryEstimator, PortionModel, QuestionPolicy, NutritionTable
+│   ├── services.dart      AppServices: tüm modüller, yalnızca arayüz tipleriyle (M5/M7 bunu alır)
 │   └── fakes.dart         Her arayüzün sahte (deterministik) sürümü — A
 ├── m1_recognition/        B — FoodClassifier'ı uygular (flutter_litert)
 ├── m2_geometry/           B — GeometryEstimator'ı uygular (opencv_dart)
 ├── m3_personal/           C — PortionModel'i uygular
 ├── m4_policy/             C — QuestionPolicy'yi uygular (RulePolicy → LinTS)
-├── m5_agent/              A — AgentTools, StateMachineAgent, LLM ajanı
+├── m5_agent/              A — tools.dart (araç tanımları), app_agent_tools.dart (gerçek araçlar),
+│                              user_interaction.dart (M7'nin uyguladığı soru kapısı), state_machine.dart, LLM ajanı
 ├── m6_nutrition/          C — NutritionTable'ı uygular
 ├── m7_app/                A — app.dart (MaterialApp), screens/, widgets/
-└── data/                  A — SQLite, dışa/içe aktarma
+└── data/                  A — MealRepository (şimdilik bellekte; SQLite #19), dışa/içe aktarma
 app/test/                  lib/ ile AYNI klasör yapısı (test/m3_personal/... gibi)
 app/android/, app/ios/     `flutter create` çıktısı — A. Elle değişiklik yalnızca izin/ayar gerektiğinde (aşağıda)
 app/assets/

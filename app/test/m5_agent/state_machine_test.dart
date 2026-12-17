@@ -7,7 +7,8 @@ import 'package:kalori_ajan/m5_agent/tools.dart';
 class FakeTools implements AgentTools {
   final calls = <String>[];
   final double top1;
-  FakeTools(this.top1);
+  final AskKind? cancelAt;
+  FakeTools(this.top1, {this.cancelAt});
 
   @override
   Future<ClassifierOutput> classifyImage(String id) async {
@@ -33,19 +34,20 @@ class FakeTools implements AgentTools {
   }
 
   @override
-  Future<({int? classId, String? freeText})> showTopk(int k) async {
+  Future<TopkChoice> showTopk(int k) async {
     calls.add('show_topk');
     return (classId: 7, freeText: null);
   }
 
   @override
-  Future<Object?> askUser(String kind, {String? text, String? sliderWidth}) async {
-    calls.add('ask_user:$kind');
-    return kind == 'confirm' ? true : 260;
+  Future<Object?> askUser(AskKind kind, {String? text, SliderWidth? sliderWidth}) async {
+    calls.add('ask_user:${kind.wire}');
+    if (cancelAt == kind) return null;
+    return kind == AskKind.confirm ? true : 260;
   }
 
   @override
-  Future<Map<String, double>> lookupNutrition({int? classId, String? name}) async => {};
+  Future<Nutrition?> lookupNutrition({int? classId, String? name}) async => null;
 
   @override
   Future<String> logMeal({int? classId, required double grams, double eatenFraction = 1, DateTime? timestamp}) async {
@@ -70,5 +72,12 @@ void main() {
     await StateMachineAgent(t, const RulePolicy()).run('p');
     expect(t.calls, isNot(contains('show_topk')));
     expect(t.calls, contains('log_meal'));
+  });
+
+  test('slider iptal edilirse öğün yazılmaz', () async {
+    final t = FakeTools(0.5, cancelAt: AskKind.slider);
+    final id = await StateMachineAgent(t, const RulePolicy()).run('p');
+    expect(id, isNull);
+    expect(t.calls, isNot(contains('log_meal')));
   });
 }
