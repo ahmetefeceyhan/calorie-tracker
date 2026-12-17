@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Yemeğinizin fotoğrafını çekip kalorisini tahmin etmek için kamera kullanılır. Fotoğraf cihazdan çıkmaz.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Galeriden bir yemek fotoğrafı seçebilmeniz için. Fotoğraf cihazdan çıkmaz.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

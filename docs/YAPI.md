@@ -53,7 +53,8 @@ app/lib/
 ├── m5_agent/              A — tools.dart (araç tanımları), app_agent_tools.dart (gerçek araçlar),
 │                              user_interaction.dart (M7'nin uyguladığı soru kapısı), state_machine.dart, LLM ajanı
 ├── m6_nutrition/          C — NutritionTable'ı uygular
-├── m7_app/                A — app.dart (MaterialApp), screens/, widgets/
+├── m7_app/                A — app.dart (MaterialApp), meal_flow.dart (foto → ajan → öğün), screen_interaction.dart
+│                              (UserInteraction'ın ekranlı sürümü), photo_capture.dart, class_names.dart, screens/
 └── data/                  A — MealRepository (şimdilik bellekte; SQLite #19), dışa/içe aktarma
 app/test/                  lib/ ile AYNI klasör yapısı (test/m3_personal/... gibi)
 app/android/, app/ios/     `flutter create` çıktısı — A. Elle değişiklik yalnızca izin/ayar gerektiğinde (aşağıda)
@@ -88,7 +89,7 @@ app/assets/
 
 | Paket | Modül | Ekleyen | Not |
 |---|---|---|---|
-| `camera`, `path_provider`, `path`, `uuid` | M7 | A | |
+| `image_picker`, `path_provider`, `path` | M7 | A | ✅ #10. `camera` yerine `image_picker`: sistem kamerası + galeri tek pakette, izin akışı hazır |
 | `sqflite` (+ testte `sqflite_common_ffi`) | M7 `data/` | A | |
 | `http`, `crypto` | M7 | A | Model indirme + SHA-256 |
 | `flutter_litert` | M1 | B | `tflite_flutter`'ın yerine geçti (o paket bırakıldı) |
