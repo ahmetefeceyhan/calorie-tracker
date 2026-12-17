@@ -1,11 +1,17 @@
 {
-  "schema_version": 1,
-  "_not": "B, fine-tune'da kullandığı değerlerle doldurur; A, Dart'ta birebir aynısını uygular. SigLIP2 varsayılanları aşağıda — kendi processor config'inizden doğrulayın.",
+  "schema_version": 2,
+  "_not": "M1 girdisi. Normalizasyon ((x-0.5)/0.5), temperature ve softmax .tflite grafının İÇİNDE; uygulama yalnızca aşağıdakini yapar. Python: ml/src/kalori/m1_recognition/common.py::resize224. Golden: examples/m1_preprocess_golden.json",
   "input_size": 224,
-  "resize": "bilinear",
+  "exif_orientation": "uygula (Python: ImageOps.exif_transpose, Dart: img.bakeOrientation)",
+  "resize": "tüm görüntü 224x224; kırpma yok, en-boy oranı korunmaz",
+  "interpolation": "box",
+  "interpolation_note": "Kutu ortalaması: PIL Image.BOX ↔ Dart img.Interpolation.average. Bilinear KULLANILMAZ: PIL küçültürken antialias yapar, Dart yapmaz; 4000 px'lik fotoğrafta iki taraf farklı girdi üretir.",
   "center_crop": false,
-  "mean": [0.5, 0.5, 0.5],
-  "std": [0.5, 0.5, 0.5],
-  "channel_order": "RGB",
-  "layout": "NHWC"
+  "input": {"shape": [1, 224, 224, 3], "dtype": "float32", "layout": "NHWC", "channel_order": "RGB", "range": [0, 1]},
+  "in_graph": {"mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5], "temperature": "m1_meta.json → temperature", "softmax": true},
+  "outputs": {
+    "probs": "[1, 25] kalibre olasılık (toplam 1)",
+    "embedding": "[1, 768] L2-normalize",
+    "order_note": "Çıktılar sıraya göre değil ŞEKLE göre ayrılır: son boyut sınıf sayısı → probs, diğeri → embedding."
+  }
 }
