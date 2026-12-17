@@ -11,7 +11,7 @@
 - [ ] SigLIP2-base fine-tune (lineer baş → gerekirse son blokları aç), MobileCLIP2 yedeği
 - [ ] Temperature scaling, ECE ölçümü, 768-d embedding dışa aktarımı
 - [ ] "Hiçbiri" için önceden hesaplanmış sınıf metin embedding'leri (`app/assets/`)
-- [ ] `contracts/preprocessing.json` fine-tune'da kullanılan değerlerle dolu
+- [x] `contracts/preprocessing.json` dolu (v2: box resize, NHWC [0,1], normalizasyon + temperature + softmax grafın içinde) + golden
 
 ## M1 — LiteRT ve cihaz
 - [ ] Hazır SigLIP2 LiteRT modeliyle cihazda hız denemesi (ms/foto, bellek) → MobileCLIP2 kararı

@@ -95,7 +95,7 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 | Ne | Kimden | Nasıl teslim | A'nın işi |
 |---|---|---|---|
 | `FoodClassifier` impl + `.tflite` + SHA-256 | B | PR (`app/lib/m1_recognition`) + Release | `bootstrap.dart`'ta bağla, indirme listesine ekle |
-| `preprocessing.json` dolu | B | contracts PR | — (B kendi Dart tarafında uygular) |
+| `preprocessing.json` dolu (v2) | B | contracts PR | — (B kendi Dart tarafında uygular) |
 | `GeometryEstimator` impl | B | PR (`app/lib/m2_geometry`) | `bootstrap.dart`'ta bağla |
 | `PortionModel` impl + `m3_priors.json` | C | PR (`app/lib/m3_personal`, `app/assets/models`) | bağla; `toJson` → SQLite `m3_state` |
 | `QuestionPolicy` (LinTS) impl + ödül formülü | C | PR (`app/lib/m4_policy`) | bağla; `toJson` → SQLite `m4_state`; `reward` çağrısı |
