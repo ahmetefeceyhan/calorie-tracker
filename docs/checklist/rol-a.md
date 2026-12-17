@@ -30,7 +30,7 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - [x] CI'da `android` (debug APK, artifact olarak) ve `ios` (simulator) job'ları açıldı
   → ilk PR'da GitHub Actions'ta üç job da yeşil olmalı
 - [x] `scripts/issues.yaml` → 16 label, 6 milestone, 41 issue oluşturuldu; A ve B'nin issue'ları atandı
-- [ ] Milestone tarihleri yeni takvime göre güncellendi (bkz. "Takvim" notu)
+- [x] Milestone tarihleri sıkıştırılmış takvime göre güncellendi (bkz. "Takvim")
 
 ## Faz 1 — Entegrasyon omurgası (contracts v1 ile birlikte)
 
@@ -105,7 +105,9 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - Kalıcılık: `toJson()` çıktılarını saklamak ve açılışta geri yüklemek. (Geri yükleme için ports'a `fromJson` eşdeğeri — Faz 1'de C ile kararlaştır.)
 - Cihaz: build'ler, gerçek cihazda test, ölçümler.
 
-## Takvim notu
+## Takvim
 
-`docs/YOL_PLANI.md` Hafta 1 (3–9 Ara) ve Hafta 2 (10–16 Ara) ile başlıyor; bugün 16 Aralık ve depo yeni kuruluyor.
-Teslim Ocak ortası sabitse planın sıkıştırılması gerekiyor — ekipçe karar verilip `YOL_PLANI.md` ve `scripts/issues.yaml` tarihleri güncellenmeli.
+17 Aralık'ta sıkıştırıldı (`docs/YOL_PLANI.md`): H1 17–20 Ara · H2 21–25 Ara · H3 26–30 Ara · **H4 MVP 31 Ara–4 Oca** ·
+H5 5–9 Oca · H6 10–13 Oca. Teslim tarihi kesinleşmedi (13 Ocak varsayılıyor).
+A için kritik yol: Faz 1 (ports v1) H1'de biterse B ve C kendi Dart portlarına beklemeden başlar; FunctionGemma işleri
+(Faz 4) uzun sürdüğü için test seti ve diyalog üretimi H3'te başlatılmalı.

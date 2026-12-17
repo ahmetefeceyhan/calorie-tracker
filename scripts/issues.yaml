@@ -1,11 +1,11 @@
 # python scripts/create_issues.py --repo ahmetefeceyhan/calorie-tracker [--dry-run]
-# Takvim: tarihler ekip kararıyla güncellenmeli (bkz. docs/YOL_PLANI.md takvim uyarısı).
+# Takvim: docs/YOL_PLANI.md (17 Aralık sıkıştırılmış takvim). Tarih değişirse ikisi birlikte güncellenir.
 milestones:
-  - {title: "H1 Temeller", due: 2026-12-09}
-  - {title: "H2", due: 2026-12-16}
-  - {title: "H3", due: 2026-12-23}
-  - {title: "H4 MVP", due: 2026-12-30}
-  - {title: "H5 Değerlendirme", due: 2027-01-06}
+  - {title: "H1 Temeller", due: 2026-12-20}
+  - {title: "H2", due: 2026-12-25}
+  - {title: "H3", due: 2026-12-30}
+  - {title: "H4 MVP", due: 2027-01-04}
+  - {title: "H5 Değerlendirme", due: 2027-01-09}
   - {title: "H6 Rapor ve Demo", due: 2027-01-13}
 
 labels:

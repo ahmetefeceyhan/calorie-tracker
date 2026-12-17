@@ -61,4 +61,4 @@ cd app && flutter pub get && flutter test
 - [CONTRIBUTING.md](CONTRIBUTING.md) — branch, commit, PR kuralları
 
 ## Lisans
-Veri seti ve model lisansları kontrol edildikten sonra eklenecek (bkz. Hafta 6). Gemma model dosyaları Gemma kullanım şartlarına tabidir; depoya konmaz, ilk açılışta indirilir.
+Veri seti ve model lisansları kontrol edildikten sonra eklenecek (bkz. H6). Gemma model dosyaları Gemma kullanım şartlarına tabidir; depoya konmaz, ilk açılışta indirilir.

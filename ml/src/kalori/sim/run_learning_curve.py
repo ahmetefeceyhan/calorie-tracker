@@ -1,5 +1,5 @@
 """Etiket sayısına göre MAE/MAPE eğrisi (0,1,3,5,10) — karşılaştırma: sınıf medyanı · genel · kişisel · k-NN · birleşim.
-TODO (Hafta 3, Rol C): FPB/N5k yükleyici + sonuçları ml/runs/ altına CSV ve grafik olarak yaz.
+TODO (H3, Rol C): FPB/N5k yükleyici + sonuçları ml/runs/ altına CSV ve grafik olarak yaz.
 """
 
 

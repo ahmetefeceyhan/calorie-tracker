@@ -1,4 +1,4 @@
-"""M2 — Tabak ve yemek geometrisi (model yok, klasik OpenCV). Rol B, Hafta 2 prototip.
+"""M2 — Tabak ve yemek geometrisi (model yok, klasik OpenCV). Rol B, H2 prototip.
 
 Akış: kenar haritası → elips fit (tabak) → eğim → homografi (elips→daire) → yemek maskesi → özellikler.
 Bu ilk sürüm kasıtlı olarak basit; FPB'de değerlendirip iyileştirin (Hough/RANSAC elips, PA1 kodu).

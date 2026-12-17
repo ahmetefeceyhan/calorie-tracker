@@ -26,8 +26,8 @@ Her rol diğerlerine **arayüz** teslim eder, kod içine girmez (`docs/YAPI.md` 
 | `NutritionTable` | C | A (M5, günlük) | `FakeNutritionTable` |
 
 ## Ortak kurallar
-- **Hafta 1'de arayüzler donar** (`contracts/` + `app/lib/core/ports.dart`). Değişiklik = ayrı PR + diğer iki kişinin onayı + `schema_version` artışı.
+- **H1'de (17–20 Aralık) arayüzler donar** (`contracts/` + `app/lib/core/ports.dart`). Değişiklik = ayrı PR + diğer iki kişinin onayı + `schema_version` artışı.
 - Herkes kendi modülünün birim testlerini ve `docs/rapor/` altındaki bölümünü yazar.
 - Python ↔ Dart eşdeğerliği: M1 (ön işleme/logit), M2, M3, M4 için `contracts/examples/` altındaki girdi/çıktı çiftleri iki tarafta da test edilir ("golden" testler). Portu yapan, modülün sahibidir.
-- Haftalık 30 dk senkron (öneri: Pazar akşamı): biten / takılan / arayüz değişiklikleri → `docs/toplanti-notlari.md`.
+- Her aşamanın (milestone) son günü 30 dk senkron: biten / takılan / arayüz değişiklikleri → `docs/toplanti-notlari.md`.
 - Kimse kimseyi beklemez: uygulama `core/fakes.dart` ile baştan sona çalışır, Python tarafı sözleşmelere uyan sahte veriyle.
