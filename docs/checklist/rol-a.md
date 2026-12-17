@@ -72,8 +72,10 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 ## Faz 4 — M5: LLM ajanı
 
-- [ ] Test seti ÖNCE: elle yazılmış/gözden geçirilmiş serbest metin → beklenen araç çağrıları (`data/processed/agent_dialogs_test.jsonl`)
+- [ ] Test seti ÖNCE: elle yazılmış/gözden geçirilmiş serbest metin → beklenen araç çağrıları (`data/m5_agent/dialogs_test.jsonl`)
+  → #27: 72 kayıtlık taslak + kurallar (`docs/AJAN_DIYALOG.md`) hazır; B ve C gözden geçirince işaretlenir
 - [ ] Sentetik diyalog üretimi (`ml/src/kalori/m5_agent/generate_dialogs.py`, GPU'da büyük açık model)
+  → #27: şablon üretimi + doğrulama + sızıntı kontrolü + metrikler (`evaluate.py`) hazır; kalan: GPU'da parafraz koşusu
 - [ ] FunctionGemma 270M LoRA fine-tune (`finetune_functiongemma.py`)
   → araç adı doğruluğu, argüman tam eşleşme, geçersiz JSON oranı: fine-tune öncesi / sonrası tablo
 - [ ] `.litertlm`'e dönüştürme + Releases'a yükleme (SHA-256 ile)

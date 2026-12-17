@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "now": "2026-12-20T13:05",
+  "photo_id": "photo-1",
+  "candidates": [
+    {"class_id": 3, "name": "Kuru fasulye", "prob": 0.62},
+    {"class_id": 7, "name": "Pilav", "prob": 0.21},
+    {"class_id": 12, "name": "Nohut", "prob": 0.09}
+  ],
+  "selected": {"class_id": 3, "name": "Kuru fasulye", "grams": 250.0, "lo90_g": 180.0, "hi90_g": 340.0},
+  "plate_diameter_cm": 26.0
+}

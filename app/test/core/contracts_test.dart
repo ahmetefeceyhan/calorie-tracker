@@ -16,6 +16,8 @@ void main() {
       'policy_decision': (j) => PolicyDecision.fromJson(j).toJson(),
       'meal_log': (j) => MealLog.fromJson(j).toJson(),
       'meal_log_free_text': (j) => MealLog.fromJson(j).toJson(),
+      'agent_context': (j) => AgentContext.fromJson(j).toJson(),
+      'agent_context_no_photo': (j) => AgentContext.fromJson(j).toJson(),
     };
     for (final MapEntry(key: name, value: roundTrip) in cases.entries) {
       test(name, () {
@@ -39,6 +41,8 @@ void main() {
       'policy_decision',
       'meal_log',
       'meal_log_free_text',
+      'agent_context',
+      'agent_context_no_photo',
     });
   });
 
@@ -90,5 +94,19 @@ void main() {
     const n = Nutrition(kcal: 150, proteinG: 6, carbG: 18, fatG: 5, fiberG: 2);
     final s = n.scaledTo(250);
     expect([s.kcal, s.proteinG, s.carbG, s.fatG, s.fiberG], [375, 15, 45, 12.5, 5]);
+  });
+
+  test('localMinute: yerel saat, dakika hassasiyeti, ek yok', () {
+    expect(localMinute(DateTime(2026, 1, 5, 7, 3, 59)), '2026-01-05T07:03');
+    expect(AgentContext.fromJson(_example('agent_context')).now, DateTime(2026, 12, 20, 13, 5));
+  });
+
+  // Python'daki eşi: ml/tests/test_m5_dialogs.py::test_context_prompt_matches_dart.
+  // Fine-tune edilmiş model cihazda eğitimdekiyle birebir aynı metni görmeli.
+  test('AgentContext istem metni Python context_prompt ile aynı', () {
+    expect(
+      jsonEncode(AgentContext.fromJson(_example('agent_context')).toJson()),
+      r'{"schema_version":1,"now":"2026-12-20T13:05","photo_id":"photo-1","candidates":[{"class_id":3,"name":"Kuru fasulye","prob":0.62},{"class_id":7,"name":"Pilav","prob":0.21},{"class_id":12,"name":"Nohut","prob":0.09}],"selected":{"class_id":3,"name":"Kuru fasulye","grams":250.0,"lo90_g":180.0,"hi90_g":340.0},"plate_diameter_cm":26.0}',
+    );
   });
 }
