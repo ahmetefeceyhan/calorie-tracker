@@ -141,6 +141,19 @@ def preprocess(img: Image.Image) -> torch.Tensor:
     return (x - 0.5) / 0.5
 
 
+def train_augment():
+    """Fine-tune augmentasyonu (yalnızca eğitimde). Sonrasında preprocess() yine resize224 uygular."""
+    from torchvision.transforms import v2 as T
+
+    return T.Compose(
+        [
+            T.RandomResizedCrop(IMG_SIZE * 2, scale=(0.6, 1.0), ratio=(0.8, 1.25)),
+            T.RandomHorizontalFlip(),
+            T.ColorJitter(0.2, 0.2, 0.15, 0.02),
+        ]
+    )
+
+
 class ImageDataset(torch.utils.data.Dataset):
     def __init__(self, split: Split, transform=None):
         self.s, self.t = split, transform
@@ -185,6 +198,27 @@ class FoodClassifier(nn.Module):
         return self.head(e), e
 
 
+class ExportWrapper(nn.Module):
+    """Telefona giden graf (contracts/preprocessing.json v2).
+    Girdi: NHWC float32 [0,1]. Çıktı: (kalibre olasılıklar [1,C], L2-normalize embedding [1,D]).
+    Normalizasyon, temperature ve softmax grafın içinde: Dart tarafında yalnızca resize + /255."""
+
+    def __init__(self, model: FoodClassifier, temperature: float):
+        super().__init__()
+        self.model = model
+        self.register_buffer("inv_t", torch.tensor(1.0 / temperature))
+
+    def forward(self, x_nhwc):
+        x = (x_nhwc.permute(0, 3, 1, 2) - 0.5) / 0.5
+        logits, e = self.model(x)
+        return torch.softmax(logits * self.inv_t, dim=-1), torch.nn.functional.normalize(e, dim=-1)
+
+
+def nhwc01(item) -> np.ndarray:
+    """Uygulamadaki ön işlemenin Python karşılığı: EXIF → resize224 → [0,1] NHWC, batch boyutlu."""
+    return (np.asarray(resize224(load_image(item)), np.float32) / 255.0)[None]
+
+
 def save_ckpt(
     path: Path,
     model: FoodClassifier,
@@ -201,7 +235,8 @@ def save_ckpt(
         "temperature": temperature,
         "backbone_trained": backbone_trained,
     }
-    if backbone_trained:
+    # Önceden eğitilmiş omurga yeniden indirilerek aynen elde edilir; rastgele (test) omurga edilemez → kaydet.
+    if backbone_trained or str(cfg.get("model", "")).startswith("random"):
         st["backbone"] = model.backbone.state_dict()
     torch.save(st, path)
 
@@ -210,7 +245,7 @@ def load_ckpt(path: Path, device="cpu") -> tuple[FoodClassifier, dict]:
     st = torch.load(path, map_location="cpu", weights_only=False)
     model = FoodClassifier(load_backbone(st["cfg"]["model"]), len(st["names"]))
     model.head.load_state_dict(st["head"])
-    if st.get("backbone_trained"):
+    if "backbone" in st:
         model.backbone.load_state_dict(st["backbone"])
     return model.to(device).eval(), st
 
