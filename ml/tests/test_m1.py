@@ -60,6 +60,58 @@ def test_probe_end_to_end(sandbox):
     assert train.main(args)["test_top1"] == res["test_top1"]
 
 
+def test_finetune_and_calibrate(sandbox):
+    from kalori.m1_recognition import calibrate, train
+
+    common = ["--data", str(sandbox / "data"), "--model", "random-tiny", "--workers", "0"]
+    train.main(["probe", *common, "--bs", "16"])
+    res = train.main(["finetune", *common, "--epochs", "1", "--bs", "8", "--accum", "1", "--unfreeze", "1"])
+    assert (sandbox / "out" / "finetune.pt").exists() and len(res["history"]) == 1
+
+    cal = calibrate.main(["--workers", "0"])  # finetune.pt'yi seçmeli
+    assert cal["ckpt"] == "finetune" and cal["temperature"] > 0
+    assert (
+        cal["test_nll_after"] <= cal["test_nll_before"] + 1e-4
+    )  # T, NLL'i val'de minimize eder; test'te kötüleşmemeli
+    cal_p = calibrate.main(["--ckpt", "probe", "--workers", "0"])  # probe: önbellekten
+    assert cal_p["ckpt"] == "probe"
+
+    import torch
+
+    assert torch.load(sandbox / "out" / "finetune.pt", weights_only=False)["temperature"] == cal["temperature"]
+
+
+def test_export_and_eval(sandbox):
+    """Tam hat: probe → calibrate → LiteRT (fp32/fp16/dyn8) → eval. litert-torch yoksa (Windows, CI) atlanır."""
+    pytest.importorskip("litert_torch")
+    pytest.importorskip("ai_edge_quantizer")
+    from kalori.m1_recognition import calibrate, eval, export_litert, train
+
+    train.main(["probe", "--data", str(sandbox / "data"), "--model", "random-tiny", "--workers", "0", "--bs", "16"])
+    calibrate.main(["--workers", "0"])
+    meta = export_litert.main(["--formats", "fp32,fp16,dyn8"])
+    assert set(meta["files"]) == {"fp32", "fp16", "dyn8"} and meta["fp32_max_abs_diff_vs_pytorch"] < 1e-3
+    assert meta["outputs"]["probs"] == [1, 25]
+    res = eval.main(["--workers", "0", "--threads", "1"])
+    assert res["rows"]["fp32"]["agree_pytorch"] > 0.98
+    assert res["rows"]["fp16"]["agree_pytorch"] > 0.95
+    assert (sandbox / "out" / "eval.md").exists()
+
+
+def test_export_wrapper_contract():
+    """Grafın sözleşmesi: NHWC [0,1] girer; olasılıklar toplamı 1, embedding birim uzunlukta."""
+    import torch
+
+    from kalori.m1_recognition.common import ExportWrapper, FoodClassifier, load_backbone
+
+    w = ExportWrapper(FoodClassifier(load_backbone("random-tiny"), 25), temperature=1.7).eval()
+    with torch.no_grad():
+        p, e = w(torch.rand(2, 224, 224, 3))
+    assert p.shape == (2, 25) and e.shape == (2, 64)
+    torch.testing.assert_close(p.sum(1), torch.ones(2))
+    torch.testing.assert_close(e.norm(dim=1), torch.ones(2))
+
+
 def test_class_order_mismatch_fails(sandbox):
     from kalori.m1_recognition import common
 
