@@ -13,7 +13,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-train = ["torch>=2.3", "torchvision", "transformers>=4.49", "timm", "datasets", "scikit-learn", "ai-edge-torch"]
+# Windows/Linux/macOS: eğitim, kalibrasyon, değerlendirme
+train = ["torch>=2.3", "torchvision", "transformers>=4.49", "datasets>=3", "huggingface_hub", "pillow"]
+# Yalnızca Linux / WSL2 / Colab (Windows desteklenmiyor): LiteRT dönüşümü — #11
+export = ["litert-torch", "ai-edge-quantizer", "ai-edge-litert"]
 agent = ["torch>=2.3", "transformers>=4.49", "peft", "trl", "datasets"]
 dev = ["pytest>=8", "ruff"]
 

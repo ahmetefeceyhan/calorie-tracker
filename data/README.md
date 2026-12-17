@@ -1,8 +1,6 @@
 # Veri
 
-Veri dosyaları **commit'lenmez**. Herkes `data/raw/` altına indirir. Üretilen veri `data/processed/` altına yazılır (o da commit'lenmez).
-
-Tek istisna: `m5_agent/dialogs_test.jsonl`. Ajanın elle yazılmış test seti commit'lenir (bkz. `docs/AJAN_DIYALOG.md`).
+Veri dosyaları **commit'lenmez**. Herkes `data/raw/` altına indirir.
 
 | Veri seti | Klasör | Kullanım | Sorumlu |
 |---|---|---|---|
@@ -18,4 +16,4 @@ Her veri setinin kaynağını, sürümünü ve **lisansını** aşağıya yazın
 
 | Veri seti | Kaynak URL | Lisans | İndirilme tarihi |
 |---|---|---|---|
-| | | | |
+| TurkishFoods-25 | https://huggingface.co/datasets/yunusserhat/TurkishFoods-25 (eğitim betiği otomatik indirir; sürüm: `ml/configs/splits/turkishfoods25.json` → `revision`) | kontrol edilecek | |
