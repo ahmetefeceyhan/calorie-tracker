@@ -18,4 +18,4 @@ Her veri setinin kaynağını, sürümünü ve **lisansını** aşağıya yazın
 
 | Veri seti | Kaynak URL | Lisans | İndirilme tarihi |
 |---|---|---|---|
-| | | | |
+| TurkishFoods-25 | https://huggingface.co/datasets/yunusserhat/TurkishFoods-25 (eğitim betiği otomatik indirir; sürüm: `ml/configs/splits/turkishfoods25.json` → `revision`) | kontrol edilecek | |

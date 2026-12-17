@@ -1,10 +1,17 @@
-model: google/siglip2-base-patch16-224   # yedek: MobileCLIP2-S0 / S2
-dataset_dir: ../data/raw/TurkishFoods-25
-split_seed: 42
-split: {train: 0.8, val: 0.1, test: 0.1}
-epochs: 10
-batch_size: 64
-lr_head: 1.0e-3
-lr_backbone: 1.0e-5
-unfreeze_last_blocks: 0       # 0 = linear probe; sonra 2-4 dene
-export: {formats: [fp32, fp16, int8], out_dir: checkpoints/m1}
+# M1 — tanıma (Rol B). train.py / calibrate.py argümanlarının varsayılanları buradan gelir.
+data: hf:yunusserhat/TurkishFoods-25   # ya da klasör yolu: ../data/raw/TurkishFoods-25
+model: google/siglip2-base-patch16-224 # yedek: MobileCLIP2-S0 / S2
+split_seed: 42                         # klasörden bölünürken ve fine-tune'da tohum
+num_workers: 2                         # Windows'ta DataLoader hatası olursa 0
+
+probe:
+  batch_size: 32
+
+finetune:                              # RTX 3050 (4 GB) için ayarlı
+  unfreeze_last_blocks: 4              # 0 = yalnızca pooler + baş
+  epochs: 5
+  batch_size: 16
+  grad_accum: 4                        # etkin batch = 64
+  lr_backbone: 2.0e-5
+  lr_head: 1.0e-3
+  grad_checkpointing: false            # OOM olursa true (≈%30 yavaş, ≈%40 daha az VRAM)

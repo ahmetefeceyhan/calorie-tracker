@@ -1,5 +1,31 @@
 {
   "schema_version": 1,
   "_not": "TurkishFoods-25 klasör adlarından üretilir: python -m kalori.m1_recognition.make_classes <dataset_dir>. Sıra sabittir, sonradan değiştirilmez.",
-  "classes": []
+  "classes": [
+    "asure",
+    "baklava",
+    "biber_dolmasi",
+    "borek",
+    "cig_kofte",
+    "enginar",
+    "et_sote",
+    "gozleme",
+    "hamsi",
+    "hunkar_begendi",
+    "icli_kofte",
+    "ispanak",
+    "izmir_kofte",
+    "karniyarik",
+    "kebap",
+    "kisir",
+    "kuru_fasulye",
+    "lahmacun",
+    "lokum",
+    "manti",
+    "mucver",
+    "pirinc_pilavi",
+    "simit",
+    "taze_fasulye",
+    "yaprak_sarma"
+  ]
 }
