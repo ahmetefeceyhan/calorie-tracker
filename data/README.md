@@ -1,6 +1,8 @@
 # Veri
 
-Veri dosyaları **commit'lenmez**. Herkes `data/raw/` altına indirir.
+Veri dosyaları **commit'lenmez**. Herkes `data/raw/` altına indirir. Üretilen veri `data/processed/` altına yazılır (o da commit'lenmez).
+
+Tek istisna: `m5_agent/dialogs_test.jsonl`. Ajanın elle yazılmış test seti commit'lenir (bkz. `docs/AJAN_DIYALOG.md`).
 
 | Veri seti | Klasör | Kullanım | Sorumlu |
 |---|---|---|---|

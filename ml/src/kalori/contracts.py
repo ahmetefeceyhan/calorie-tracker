@@ -17,7 +17,7 @@ def schema(name: str) -> dict:
 
 
 def validate(name: str, obj: dict) -> dict:
-    """name: classifier_output | geometry_features | gram_posterior | policy_decision | meal_log"""
+    """name: classifier_output | geometry_features | gram_posterior | policy_decision | meal_log | agent_context"""
     jsonschema.validate(obj, schema(name))
     return obj
 

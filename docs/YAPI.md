@@ -124,7 +124,7 @@ ml/
 
 ## 4. `contracts/` — sözleşmeler
 
-- `*.schema.json`: modül çıktıları (JSON Schema 2020-12). `tools.json`: M5 araç imzaları. `classes.json`: sınıf sırası (değişmez).
+- `*.schema.json`: modül çıktıları (JSON Schema 2020-12); `agent_context`: LLM ajanının gördüğü durum. `tools.json`: M5 araç imzaları. `classes.json`: sınıf sırası (değişmez).
 - `examples/`: **golden** girdi/çıktı çiftleri. Python üretir (`make_golden.py`), Python **ve** Dart testi aynı dosyayı okur.
 - Dart çalışma zamanı kopyası: `app/assets/contracts/` ← `scripts/sync_contracts.sh`. CI `--check` ile farkı yakalar.
 - Değişiklik = ayrı PR + `schema_version` artışı + üç rolün onayı + Python ve Dart tarafı aynı PR'da güncel.
@@ -135,6 +135,7 @@ ml/
 - Model ağırlıkları GitHub Releases'a yüklenir; uygulama ilk açılışta indirir ve SHA-256 ile doğrular.
   Her yeni model sürümü için: dosya adı + boyut + SHA-256, release notuna ve indirme listesine yazılır.
 - Veri setleri `data/raw/` altına elle indirilir; kaynak, sürüm ve lisans `data/README.md` tablosuna yazılır.
+- Tek istisna: ajanın elle yazılmış test seti `data/m5_agent/dialogs_test.jsonl` commit'lenir (`docs/AJAN_DIYALOG.md`).
 
 ## 6. Araç sürümleri
 
