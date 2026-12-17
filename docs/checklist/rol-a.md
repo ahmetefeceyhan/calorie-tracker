@@ -20,8 +20,10 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - [x] Bağımlılık denetimi: `tflite_flutter` → `flutter_litert`, `flutter_gemma` → `flutter_edge_ai`; paketler ilk kullanan PR'da eklenecek
 - [x] Modül arayüzleri taslağı (`core/ports.dart`) + sahte modüller (`core/fakes.dart`) + `bootstrap.dart`
   → uygulama tüm modüller sahteyken açılıyor, `test/core/fakes_test.dart` yeşil
-- [ ] `main` branch'ini oluştur, bu iskeleti PR ile `main`'e al
-- [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CI yeşil, CODEOWNERS onayı
+- [x] `main` branch'i oluşturuldu, iskelet PR #1 ile `main`'e alındı
+- [ ] Varsayılan branch `main` (Settings → General)
+- [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CODEOWNERS onayı, zorunlu kontroller `python-test`, `flutter-test`, `android`
+  → private repoda yalnızca GitHub Pro/Team ile uygulanır (öğrenciler: GitHub Student Developer Pack)
 - [x] B (@AbdullahCaber) ve C (@solakoglukoray) collaborator olarak davet edildi; CODEOWNERS ve `docs/IS_BOLUMU.md` dolduruldu
 - [ ] C davetini kabul etti → C'nin issue'ları (`rol:C`) ona atandı
 - [x] `flutter create . --platforms=ios,android --project-name kalori_ajan --org io.github.ahmetefeceyhan` → `android/`, `ios/`

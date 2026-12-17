@@ -4,6 +4,8 @@ Klasörler, bağımlılık yönü ve adlandırma: [docs/YAPI.md](docs/YAPI.md). 
 
 ## Branch
 - `main` korumalı: doğrudan push yok, PR + 1 onay (ilgili CODEOWNER) + yeşil CI.
+- Zorunlu CI kontrolleri: `python-test`, `flutter-test`, `android` (her PR'da çalışır). `ios` yalnızca `main`'e merge sonrası
+  çalışır (macOS dakikası pahalı); kırmızı olursa düzeltme PR'ı öncelikli.
 - Branch adı: `<rol>/<modül>-<kısa-açıklama>` → `a/m7-slider`, `b/m1-litert`, `c/m3-knn`.
 
 ## Commit
