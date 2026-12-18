@@ -8,6 +8,9 @@ abstract interface class ModelStateStore {
   static const m3 = 'm3';
   static const m4 = 'm4';
 
+  /// Kullanıcı ayarları (`AppSettings`); model değil ama aynı yerde saklanır ve yedeğe girer.
+  static const settings = 'settings';
+
   Future<Json?> load(String name);
   Future<void> save(String name, Map<String, Object?> state);
   Future<Map<String, Json>> all();

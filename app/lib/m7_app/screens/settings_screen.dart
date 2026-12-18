@@ -6,10 +6,9 @@ import '../../core/contracts.dart';
 import '../../core/services.dart';
 import '../../data/export.dart';
 import '../backup_io.dart';
+import 'dialogs.dart';
 
-/// Ayarlar: yedekle, yedekten geri yükle, verileri sil.
-///
-/// TODO(#18 sonrası): tabak çapı, LLM aç/kapa.
+/// Ayarlar: tabak çapı, dil modeli aç/kapa, yedekle, yedekten geri yükle, verileri sil.
 class SettingsScreen extends StatefulWidget {
   final AppServices services;
   final BackupIO io;
@@ -25,6 +24,8 @@ class SettingsScreen extends StatefulWidget {
   static const exportKey = Key('settings-export');
   static const importKey = Key('settings-import');
   static const deleteKey = Key('settings-delete');
+  static const plateKey = Key('settings-plate');
+  static const llmKey = Key('settings-llm');
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -77,13 +78,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return '${res.meals} öğün geri yüklendi';
   }
 
+  Future<void> _editPlate() async {
+    final s = widget.services.settings;
+    final cm = await askPlateDiameter(context, s.plateDiameterCm);
+    if (cm == null || cm == s.plateDiameterCm) return;
+    setState(() {
+      s
+        ..plateDiameterCm = cm
+        ..diameterSource = DiameterSource.userSetting;
+    });
+    await widget.services.saveSettings();
+  }
+
+  Future<void> _setLlm(bool on) async {
+    setState(() => widget.services.settings.llmEnabled = on);
+    await widget.services.saveSettings();
+  }
+
+  static String _cm(double v) => v == v.roundToDouble() ? '${v.round()} cm' : '${v.toStringAsFixed(1)} cm';
+
   /// Onay diyaloğu, ilerleme çubuğu başlamadan sorulur.
   Future<void> _confirmDelete() async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Bütün veriler silinsin mi?'),
-        content: const Text('Öğün günlüğü ve kişisel model silinir. Geri alınamaz; önce yedek almanız önerilir.'),
+        content: const Text(
+          'Öğün günlüğü, kişisel model ve ayarlar silinir. Geri alınamaz; önce yedek almanız önerilir.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sil')),
@@ -98,6 +120,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Canlı modeller de sıfırlansın: tanınmayan durum = sıfırdan başla (ports.dart → restore).
     widget.services.portion.restore(const {});
     widget.services.policy.restore(const {});
+    setState(() => widget.services.settings.restore(null));
     return 'Veriler silindi';
   }
 
@@ -109,6 +132,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: ListView(
         children: [
           if (_busy) const LinearProgressIndicator(),
+          ListTile(
+            key: SettingsScreen.plateKey,
+            leading: const Icon(Icons.circle_outlined),
+            title: const Text('Tabak çapı'),
+            subtitle: Text('${_cm(widget.services.settings.plateDiameterCm)} · gramaj tahmini bu ölçüye göre yapılır'),
+            onTap: _editPlate,
+          ),
+          SwitchListTile(
+            key: SettingsScreen.llmKey,
+            secondary: const Icon(Icons.chat_bubble_outline),
+            title: const Text('Dil modeli'),
+            subtitle: const Text('Yazarak öğün girmek için (ör. "yarısını yedim"). Kapalıyken uygulama tam çalışır.'),
+            value: widget.services.settings.llmEnabled,
+            onChanged: _setLlm,
+          ),
+          const Divider(),
           const ListTile(title: Text('Veriler'), subtitle: Text('Hiçbir veri cihazdan siz paylaşmadan çıkmaz.')),
           ListTile(
             key: SettingsScreen.exportKey,

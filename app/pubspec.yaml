@@ -10,9 +10,11 @@ environment:
 # KURAL: Bir paket, onu İLK KULLANAN PR'da eklenir (bkz. docs/YAPI.md → "Bağımlılıklar").
 # Sürümler `^x.y.z` ile yazılır, pubspec.lock commit'lenir.
 dependencies:
+  crypto: ^3.0.8
   file_picker: ^13.6.3
   flutter:
     sdk: flutter
+  http: ^1.7.0
   image_picker: ^1.2.4
   material_ui: ^1.14.0
   path: ^1.9.1

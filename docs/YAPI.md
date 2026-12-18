@@ -135,6 +135,8 @@ ml/
 - Hiçbir model ağırlığı (`*.tflite`, `*.litertlm`, `*.pt`, `*.safetensors`…) ve veri seti git'e girmez (`.gitignore`).
 - Model ağırlıkları GitHub Releases'a yüklenir; uygulama ilk açılışta indirir ve SHA-256 ile doğrular.
   Her yeni model sürümü için: dosya adı + boyut + SHA-256, release notuna ve indirme listesine yazılır.
+  İndirme listesi: `app/assets/models/manifest.json` (`id`, `file`, `url` (https), `sha256`, `bytes`, `title`,
+  `required`). `required: false` = dil modeli; inmeden uygulama LLM'siz çalışır. Dosya adı değişirse yeniden indirilir.
 - Veri setleri `data/raw/` altına elle indirilir; kaynak, sürüm ve lisans `data/README.md` tablosuna yazılır.
 - Tek istisna: ajanın elle yazılmış test seti `data/m5_agent/dialogs_test.jsonl` commit'lenir (`docs/AJAN_DIYALOG.md`).
 

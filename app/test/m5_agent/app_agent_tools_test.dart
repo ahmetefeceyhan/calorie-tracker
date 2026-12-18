@@ -3,6 +3,7 @@ import 'package:kalori_ajan/core/contracts.dart';
 import 'package:kalori_ajan/core/fakes.dart';
 import 'package:kalori_ajan/core/ports.dart';
 import 'package:kalori_ajan/core/services.dart';
+import 'package:kalori_ajan/data/app_settings.dart';
 import 'package:kalori_ajan/data/meal_repository.dart';
 import 'package:kalori_ajan/data/model_state_store.dart';
 import 'package:kalori_ajan/m4_policy/bandit.dart';
@@ -93,6 +94,7 @@ void main() {
   late FakePortionModel portion;
   late InMemoryMealRepository meals;
   late InMemoryModelStateStore states;
+  late AppSettings settings;
   late ScriptedUser user;
   late AppAgentTools tools;
   var clock = DateTime.utc(2026, 12, 17, 12);
@@ -105,6 +107,7 @@ void main() {
     nutrition: const FakeNutritionTable(), // 100 g = 150 kcal, 6 P, 18 K, 5 Y
     meals: meals,
     states: states,
+    settings: settings,
   );
 
   setUp(() {
@@ -113,6 +116,7 @@ void main() {
     portion = FakePortionModel();
     meals = InMemoryMealRepository();
     states = InMemoryModelStateStore();
+    settings = AppSettings();
     user = ScriptedUser();
     clock = DateTime.utc(2026, 12, 17, 12);
   });
@@ -169,6 +173,7 @@ void main() {
     expect(geometry.diameters, [26, 22]);
     expect(tools.plateDiameterCm, 22);
     expect(tools.diameterSource, DiameterSource.userSetting);
+    expect((await states.load('settings'))!['plate_diameter_cm'], 22, reason: 'yeni çap kalıcı');
   });
 
   test('yenilen oran: besin değeri yenilen miktardan, M3 etiketi tabaktaki miktardan', () async {
