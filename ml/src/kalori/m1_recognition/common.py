@@ -242,8 +242,21 @@ def save_ckpt(
 
 
 def load_ckpt(path: Path, device="cpu") -> tuple[FoodClassifier, dict]:
+    """Omurga checkpoint'te varsa (fine-tune) yalnızca config indirilir, 1,5 GB'lık ağırlıklar indirilmez
+    (WSL/Colab'da dönüşüm için önemli). Yoksa (probe) önceden eğitilmiş ağırlıklar yüklenir."""
     st = torch.load(path, map_location="cpu", weights_only=False)
-    model = FoodClassifier(load_backbone(st["cfg"]["model"]), len(st["names"]))
+    name = st["cfg"]["model"]
+    backbone = None
+    if "backbone" in st and not name.startswith("random"):
+        try:
+            from transformers import SiglipVisionConfig, SiglipVisionModel
+
+            backbone = SiglipVisionModel(SiglipVisionConfig.from_pretrained(name))
+        except Exception as e:  # yalnızca config yolu çalışmazsa tam indirme
+            print(f"config'ten kurulamadı ({e}); önceden eğitilmiş ağırlıklar indiriliyor")
+    if backbone is None:
+        backbone = load_backbone(name)
+    model = FoodClassifier(backbone, len(st["names"]))
     model.head.load_state_dict(st["head"])
     if "backbone" in st:
         model.backbone.load_state_dict(st["backbone"])
