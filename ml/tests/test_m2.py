@@ -1,3 +1,4 @@
+import json
 import sys
 from pathlib import Path
 
@@ -64,3 +65,19 @@ def test_cli_writes_debug_images(tmp_path):
     cv2.imwrite(str(tmp_path / "a.jpg"), img)
     main([str(tmp_path / "a.jpg"), "--out", str(tmp_path / "out")])
     assert (tmp_path / "out" / "a_m2.jpg").exists() and (tmp_path / "out" / "summary.json").exists()
+
+
+def test_golden_up_to_date():
+    """contracts/examples/m2_geometry_golden.json = bugünkü features.py çıktısı (Dart portu buna karşı test edilir).
+    Kırılırsa: python tests/make_m2_golden.py (ve Dart testini çalıştırın)."""
+    from make_m2_golden import GOLDEN, compute
+
+    g = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    tol = g["tolerance"]
+    for case in g["cases"]:
+        exp, got = case["expected"], compute(GOLDEN.parent / case["image"])
+        assert got["plate_found"] == exp["plate_found"] and got["container"] == exp["container"], case["image"]
+        assert got["food_rel_size"] == pytest.approx(exp["food_rel_size"], rel=tol["food_rel_size_rel"])
+        if exp["plate_found"]:
+            assert got["tilt_deg"] == pytest.approx(exp["tilt_deg"], abs=tol["tilt_deg"])
+            assert got["log_area_ratio"] == pytest.approx(exp["log_area_ratio"], abs=tol["log_area_ratio"])

@@ -19,6 +19,7 @@ dependencies:
   image: ^4.13.1
   image_picker: ^1.2.4
   material_ui: ^1.14.0
+  opencv_dart: ^2.3.3
   path: ^1.9.1
   path_provider: ^2.1.7
   share_plus: ^13.3.1
@@ -35,3 +36,11 @@ flutter:
     - assets/contracts/
     - assets/models/
     - assets/nutrition/
+
+# opencv_dart (M2): yalnızca gereken OpenCV modülleri derlenir/bağlanır (docs/YAPI.md). core her zaman dahil.
+hooks:
+  user_defines:
+    dartcv4:
+      include_modules:
+        - imgproc
+        - imgcodecs
