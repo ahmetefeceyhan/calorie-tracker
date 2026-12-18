@@ -167,7 +167,7 @@ recipes:
       - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 50}
   - name: lahmacun
     assumption: "ince hamur + kiymali harc"
-    cooked_g: 900
+    cooked_g: 1150
     ingredients:
       - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 500}
       - {fdc_id: 174036, food: "Beef, ground, 80% lean meat / 20% fat, raw", g: 250}
@@ -228,7 +228,7 @@ recipes:
       - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 60}
   - name: yaprak_sarma
     assumption: "zeytinyagli pirincli ic"
-    cooked_g: 900
+    cooked_g: 1150
     ingredients:
       - {fdc_id: 169393, food: "Grape leaves, canned", g: 250}
       - {fdc_id: 168877, food: "Rice, white, long-grain, regular, raw, enriched", g: 250}

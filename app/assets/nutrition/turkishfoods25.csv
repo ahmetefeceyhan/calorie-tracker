@@ -16,11 +16,11 @@ class_id,name,kcal_100g,protein_g,carb_g,fat_g,fiber_g,source,recipe_assumption
 14,kebap,272.7,23.4,1.9,18.7,0.9,USDA FDC SR Legacy 172544;170427;170932,Adana kebap; yalnizca et (lavas ve garnitur haric); izgarada akan yag dusulmus pismis kiyma
 15,kisir,160.2,3.9,23.2,6.8,4.1,USDA FDC SR Legacy 170688;170459;171413;170457;170000;170416;167747,bulgur + salca + zeytinyagi + bol yesillik
 16,kuru_fasulye,140.7,7.1,19.1,4.4,4.7,USDA FDC SR Legacy 175202;170000;170459;171025,etsiz; salcali sulu yemek
-17,lahmacun,313.6,11.0,44.9,9.5,2.2,USDA FDC SR Legacy 168936;174036;170000;170457;170427;170416;171413,ince hamur + kiymali harc
+17,lahmacun,245.4,8.6,35.1,7.5,1.7,USDA FDC SR Legacy 168936;174036;170000;170457;170427;170416;171413,ince hamur + kiymali harc
 18,lokum,370.0,0.8,90.0,1.8,0.5,USDA FDC SR Legacy 169655;169698;170184,fistikli lokum; seker + nisasta
 19,manti,168.2,6.3,20.6,6.5,0.8,USDA FDC SR Legacy 168936;171287;174036;170000;171284;173430,haslanmis kiymali manti + yogurt + tereyagli sos
 20,mucver,209.0,6.0,12.6,15.3,1.2,USDA FDC SR Legacy 169291;171287;168936;173420;172233;171025,kabak mucveri tavada; emilen yag dahil
 21,pirinc_pilavi,168.0,2.4,26.7,5.5,0.4,USDA FDC SR Legacy 168877;173430;171025,tereyagli pirinc pilavi
 22,simit,386.8,9.9,65.8,9.2,3.3,USDA FDC SR Legacy 168936;170150;168820;171025,pekmezli susamli simit
 23,taze_fasulye,94.1,1.9,7.9,6.9,2.7,USDA FDC SR Legacy 169961;170000;170457;171413,zeytinyagli taze fasulye
-24,yaprak_sarma,229.2,3.5,27.9,11.9,3.6,USDA FDC SR Legacy 169393;168877;170000;171413;167747;170416,zeytinyagli pirincli ic
+24,yaprak_sarma,179.4,2.7,21.8,9.3,2.8,USDA FDC SR Legacy 169393;168877;170000;171413;167747;170416,zeytinyagli pirincli ic
