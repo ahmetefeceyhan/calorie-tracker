@@ -5,10 +5,11 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pandas as pd
 
 from kalori.data import COLUMNS
 from kalori.data.fpb import class_names, load_fpb, summary
-from kalori.m2_geometry.eval_fpb import evaluate, main, spearman
+from kalori.m2_geometry.eval_fpb import evaluate, main, serving_order_acc, spearman
 
 sys.path.insert(0, str(Path(__file__).parent))
 from m2_scenes import scene  # noqa: E402
@@ -69,7 +70,9 @@ def test_evaluate_ranks_portions(tmp_path):
     assert s["n_images"] == 11 and s["plate_found_rate"] > 0.9
     assert s["n_classes_used"] == 2
     assert s["spearman_within_class_median"]["ours"] > 0.8  # sentetik: alan ↔ gram neredeyse monoton
-    assert s["subsets"]["tek_bilesen"]["n_components"] == 10  # multi.jpg'nin 2 bileşeni hariç
+    assert s["subsets"]["tek_bilesen"]["n_components"] == 10
+    assert s["spearman_within_class_median"]["ours_box"] > 0.8  # kutu tabağın içinde → aynı tabak seçilir
+    assert s["serving_order_acc"]["ours"][0] > 0.9  # multi.jpg'nin 2 bileşeni hariç
 
 
 def test_cli_writes_outputs(tmp_path):
@@ -79,6 +82,12 @@ def test_cli_writes_outputs(tmp_path):
     for f in ("results.json", "results.md", "per_class.csv", "components.csv"):
         assert (out / f).exists()
     assert len(list((out / "debug").glob("*.jpg"))) == 2
+
+
+def test_serving_order_acc():
+    d = pd.DataFrame({"class_name": ["a"] * 6, "grams": [10, 10, 20, 20, 30, 30], "f": [1, 1.2, 2, 2.1, 1.5, 1.6]})
+    acc, n = serving_order_acc(d, "f")  # ortalamalar 1.1, 2.05, 1.55 → (10<20 ✓, 10<30 ✓, 20<30 ✗)
+    assert n == 1 and abs(acc - 2 / 3) < 1e-9
 
 
 def test_spearman_degenerate():

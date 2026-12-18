@@ -7,6 +7,11 @@
       ours   : log(yemek alanı / tabak alanı)            ← M2 (M3'e giden özellik)
       raw_px : log(yemek alanı / görüntü alanı)          ← "ham piksel" baseline (tabak ölçeği yok)
       bbox   : log(etiket kutusu alanı / görüntü alanı)  ← referans: elle çizilmiş kutu (cihazda YOK, üst sınır fikri)
+      ours_box: ours, ama tabak = bileşenin kutusunu içeren aday elips (yoksa NaN). FPB sahnelerinin çoğunda tepside
+                birden çok kap var; M2 tek tabak varsayar. Bu özellik uygulamadaki kullanımı taklit eder (kullanıcı
+                ölçmek istediği tabağı çeker): "doğru tabak seçilirse alan oranı porsiyonu ne kadar sıralıyor?"
+  Ayrıca porsiyon düzeyinde sıralama: FPB'de her sınıf ~3 porsiyon (küçük/orta/büyük), her biri ~12 açıdan çekilmiş.
+  Her porsiyonun özellik ortalaması alınır; sınıf içinde porsiyon çiftlerinin doğru sıralanma oranı (şans = 0,5).
   Bir görüntüde birden çok bileşen varsa yemek maskesi bileşenin kutusuyla kesiştirilir.
 
   python -m kalori.m2_geometry.eval_fpb --split val                 # tüm val (~2365 görüntü)
@@ -29,10 +34,10 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 from kalori.data.fpb import DEFAULT_ROOT, load_fpb
-from kalori.m2_geometry.features import draw_debug, extract
+from kalori.m2_geometry.features import draw_debug, extract, food_mask
 
 OUT = Path(__file__).resolve().parents[3] / "runs" / "m2_eval"
-FEATS = ["ours", "raw_px", "bbox"]
+FEATS = ["ours", "ours_box", "raw_px", "bbox"]
 
 
 def _process(job: tuple[str, list[tuple[int, tuple[float, float, float, float]]]]):
@@ -46,8 +51,18 @@ def _process(job: tuple[str, list[tuple[int, tuple[float, float, float, float]]]
     f, dbg = extract(img, return_debug=True)
     ms = (time.perf_counter() - t) * 1000
     m, plate = dbg["mask"], dbg["plate"]
+    masks = {id(plate): m} if plate is not None else {}
     rows = []
     for row_id, (cx, cy, w, h) in comps:
+        ours_box = np.nan
+        if np.isfinite(cx):
+            bp = _plate_for_box(dbg["candidates"], cx * W, cy * H, w * h * W * H)
+            if bp is not None:
+                if id(bp) not in masks:
+                    masks[id(bp)] = food_mask(img, bp)
+                x0, x1 = max(int((cx - w / 2) * W), 0), min(int((cx + w / 2) * W), W)
+                y0, y1 = max(int((cy - h / 2) * H), 0), min(int((cy + h / 2) * H), H)
+                ours_box = np.log(max(float(masks[id(bp)][y0:y1, x0:x1].sum()), 1.0) / bp.area)
         if np.isfinite(cx) and len(comps) > 1:
             x0, x1 = max(int((cx - w / 2) * W), 0), min(int((cx + w / 2) * W), W)
             y0, y1 = max(int((cy - h / 2) * H), 0), min(int((cy + h / 2) * H), H)
@@ -62,11 +77,36 @@ def _process(job: tuple[str, list[tuple[int, tuple[float, float, float, float]]]
                 "tilt": f["tilt_deg"],
                 "ms": ms,
                 "ours": np.log(max(px, 1.0) / plate.area) if plate is not None else np.nan,
+                "ours_box": ours_box,
                 "raw_px": np.log(max(px, 1.0) / (H * W)),
                 "bbox": np.log(w * h) if np.isfinite(w) and w * h > 0 else np.nan,
             }
         )
     return rows
+
+
+def _plate_for_box(cands, bx: float, by: float, box_area: float):
+    """Kutunun merkezini içeren, kutuyla boyutu uyumlu en yüksek puanlı aday elips (yoksa None)."""
+    for e in cands:
+        ang = np.radians(e.angle)
+        dx, dy = bx - e.cx, by - e.cy
+        u, v = dx * np.cos(ang) + dy * np.sin(ang), -dx * np.sin(ang) + dy * np.cos(ang)
+        if (u / max(e._w, 1e-6)) ** 2 + (v / max(e._h, 1e-6)) ** 2 <= 1 and 0.25 * e.area <= box_area <= 1.5 * e.area:
+            return e
+    return None
+
+
+def serving_order_acc(d: pd.DataFrame, f: str) -> tuple[float, int]:
+    """Sınıf içinde, aynı gramlı görüntülerin (aynı porsiyon) özellik ortalamalarıyla porsiyon çiftlerinin doğru
+    sıralanma oranı; sınıflar üzerinden ortalama. (oran, kullanılan sınıf sayısı)"""
+    accs = []
+    for _, g in d.groupby("class_name"):
+        m = g.groupby("grams")[f].mean().dropna()
+        gs, v = m.index.to_numpy(), m.to_numpy()
+        pairs = [(i, j) for i in range(len(v)) for j in range(i + 1, len(v))]
+        if pairs:
+            accs.append(np.mean([(v[i] < v[j]) == (gs[i] < gs[j]) for i, j in pairs]))
+    return (float(np.mean(accs)), len(accs)) if accs else (float("nan"), 0)
 
 
 def spearman(x: np.ndarray, y: np.ndarray) -> float:
@@ -106,6 +146,7 @@ def evaluate(df: pd.DataFrame, workers: int = 1, min_per_class: int = 10, progre
         "ms_median": float(per_img["ms"].median()),
         "spearman_all": {f: spearman(d[f].to_numpy(), d["log_g"].to_numpy()) for f in FEATS},
         "spearman_within_class_median": {},
+        "serving_order_acc": {f: serving_order_acc(d, f) for f in FEATS},
         "n_classes_used": 0,
         "min_per_class": min_per_class,
     }
@@ -119,6 +160,7 @@ def evaluate(df: pd.DataFrame, workers: int = 1, min_per_class: int = 10, progre
             "n_classes_used": int(len(wc)),
             "spearman_all": {f: spearman(sub[f].to_numpy(), sub["log_g"].to_numpy()) for f in FEATS},
             "spearman_within_class_median": {f: float(wc[f].median()) for f in FEATS} if len(wc) else {},
+            "serving_order_acc": {f: serving_order_acc(sub, f) for f in FEATS},
         }
     pc = []
     for c, g in d.groupby("class_name"):
@@ -154,22 +196,26 @@ def to_markdown(s: dict) -> str:
         f"kap: {s['container']}, eğim çeyrekleri: {s['tilt_deg_quartiles']}, medyan süre: {s['ms_median']:.0f} ms",
         "",
         f"| özellik | Spearman (tümü) | Spearman (sınıf içi medyan, {s['n_classes_used']} sınıf) |",
-        "|---|---|---|",
+        "|---|---|---|---|",
     ]
-    wc = s["spearman_within_class_median"]
+    md[2] = md[2] + " porsiyon sıralama (şans 0,5) |"
+    wc, so = s["spearman_within_class_median"], s["serving_order_acc"]
     for f in FEATS:
-        md.append(f"| {f} | {s['spearman_all'][f]:.3f} | {wc.get(f, float('nan')):.3f} |")
+        md.append(f"| {f} | {s['spearman_all'][f]:.3f} | {wc.get(f, float('nan')):.3f} | {so[f][0]:.3f} ({so[f][1]}) |")
     for name, sub in s.get("subsets", {}).items():
         md += [
             "",
             f"**{name}** ({sub['n_components']} bileşen, {sub['n_classes_used']} sınıf)",
             "",
-            "| özellik | Spearman (tümü) | Spearman (sınıf içi medyan) |",
-            "|---|---|---|",
+            "| özellik | Spearman (tümü) | Spearman (sınıf içi medyan) | porsiyon sıralama |",
+            "|---|---|---|---|",
         ]
-        swc = sub["spearman_within_class_median"]
+        swc, sso = sub["spearman_within_class_median"], sub["serving_order_acc"]
         for f in FEATS:
-            md.append(f"| {f} | {sub['spearman_all'][f]:.3f} | {swc.get(f, float('nan')):.3f} |")
+            md.append(
+                f"| {f} | {sub['spearman_all'][f]:.3f} | {swc.get(f, float('nan')):.3f} | "
+                f"{sso[f][0]:.3f} ({sso[f][1]}) |"
+            )
     return "\n".join(md) + "\n"
 
 
