@@ -9,7 +9,8 @@ Akış:
 
 Not (rapora): Zayıf perspektif (affine) varsayımı altında alan ORANI korunur; bu yüzden oranı doğrudan görüntü
 uzayında hesaplıyoruz. rectify() yalnızca görselleştirme ve ileride tam homografi için duruyor.
-Dart portu (app/lib/m2_geometry, #30) bu dosyadaki adımları ve sabitleri birebir izlemeli.
+Dart portu (app/lib/m2_geometry/geometry.dart, #30) bu dosyadaki adımları ve sabitleri birebir izler; değişiklik
+iki tarafa birden yapılmalı ve golden yeniden üretilmeli: python tests/make_m2_golden.py
 
 Kendi fotoğraflarında denemek için (her biri için tabak/maske çizilmiş bir görsel kaydeder):
   python -m kalori.m2_geometry.features foto.jpg klasor/ --out runs/m2_debug
@@ -38,6 +39,9 @@ L_WEIGHT = 0.15  # katı eşikte parlaklığın ağırlığı: gölge çoğunluk
 L_WEIGHT_LENIENT, COLOR_THR_MIN_LENIENT = 0.35, 12.0  # esnek eşik: koyu/dokulu yemek ve yedek yol
 RIM_SAME_THR = 15.0  # kase çeperi: iç ve dış bandın renk farkı bundan küçükse aynı malzeme
 TEX_THR = 14.0  # yerel L std (7x7): gölge pürüzsüz (~6-11), üzüm/pirinç dokulu
+# Konturun en küçük döndürülmüş dikdörtgenini doldurma oranı: elips π/4 ≈ 0,79, tepsi (yuvarlatılmış dikdörtgen) ≥ 0,96.
+# FPB'de tepsi kenarı tabak sanılıyordu (#21).
+MAX_RECT_FILL = 0.90
 
 
 @dataclass
@@ -91,10 +95,30 @@ def _edges(gray: np.ndarray) -> np.ndarray:
     return e
 
 
-def _ellipse_mask(shape, e: Ellipse, scale_r: float = 1.0, thickness: int = -1) -> np.ndarray:
-    m = np.zeros(shape[:2], np.uint8)
-    cv2.ellipse(m, ((e.cx, e.cy), (2 * e._w * scale_r, 2 * e._h * scale_r), e.angle), 255, thickness)
+def _ellipse_mask(shape, e: Ellipse, scale_r: float = 1.0) -> np.ndarray:
+    """Dolu elips maskesi (255 içeride). Analitik: piksel MERKEZİ elipsin içindeyse. cv2.ellipse'in çokgen
+    yaklaşımı yerine bu kullanılır ki Dart portu (app/lib/m2_geometry) aynı pikselleri seçsin."""
+    H, W = shape[:2]
+    w, h = max(e._w * scale_r, 1e-6), max(e._h * scale_r, 1e-6)
+    r = max(w, h)
+    x0, x1 = max(0, int(np.floor(e.cx - r))), min(W, int(np.ceil(e.cx + r)) + 1)
+    y0, y1 = max(0, int(np.floor(e.cy - r))), min(H, int(np.ceil(e.cy + r)) + 1)
+    m = np.zeros((H, W), np.uint8)
+    if x0 >= x1 or y0 >= y1:
+        return m
+    ang = np.radians(e.angle)
+    c, s = np.cos(ang), np.sin(ang)
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    dx, dy = xx - e.cx, yy - e.cy
+    u, v = dx * c + dy * s, -dx * s + dy * c  # w ekseni = açı yönü
+    m[y0:y1, x0:x1] = ((u / w) ** 2 + (v / h) ** 2 <= 1.0) * 255
     return m
+
+
+def _rect_fill(cnt: np.ndarray) -> float:
+    """Kontur alanı / en küçük döndürülmüş dikdörtgenin alanı. Dikdörtgen benzeri (tepsi, kutu) şekillerde ~1."""
+    (_, (w, h), _) = cv2.minAreaRect(cnt)
+    return float(cv2.contourArea(cnt) / (w * h + 1e-6))
 
 
 def _support(edges_dil: np.ndarray, e: Ellipse, n: int = 180) -> float:
@@ -111,6 +135,44 @@ def _support(edges_dil: np.ndarray, e: Ellipse, n: int = 180) -> float:
     return float((edges_dil[yi, xi] > 0).mean() * inside.mean() ** 0.5)
 
 
+KMEANS_STEP, KMEANS_ITERS, KMEANS_EPS = 2, 20, 1.0
+
+
+def _kmeans(feats: np.ndarray, k: int) -> np.ndarray:
+    """Deterministik k-means; (H, W, 3) → (H, W) etiket. cv2.kmeans rastgele başlangıç kullanır ve tohumu Dart'tan
+    ayarlanamaz; Dart portu (app/lib/m2_geometry) bu fonksiyonu adım adım aynen uygular.
+    Fit her KMEANS_STEP. pikselde; başlangıç = parlaklık (1. öznitelik) sırasına göre k eşit gruba bölüp grup
+    ortalamaları (aykırı piksele duyarsız); Lloyd adımları; sonda TÜM pikseller en yakın merkeze atanır."""
+    H, W, _ = feats.shape
+    sub = feats[::KMEANS_STEP, ::KMEANS_STEP].reshape(-1, 3)
+    order = np.argsort(sub[:, 0], kind="stable")
+    bounds = [len(order) * i // k for i in range(k + 1)]
+    centers = np.stack([sub[order[bounds[i] : bounds[i + 1]]].mean(0) for i in range(k)])
+    for _ in range(KMEANS_ITERS):
+        lab = _nearest(sub, centers)
+        new = centers.copy()
+        for c in range(k):
+            sel = lab == c
+            if sel.any():
+                new[c] = sub[sel].mean(0)
+        shift = float(np.sqrt(((new - centers) ** 2).sum(1)).max())
+        centers = new
+        if shift < KMEANS_EPS:
+            break
+    return _nearest(feats.reshape(-1, 3), centers).reshape(H, W)
+
+
+def _nearest(x: np.ndarray, centers: np.ndarray) -> np.ndarray:
+    """En yakın merkezin indeksi; eşitlikte küçük indeks (Dart'taki döngüyle aynı)."""
+    best = np.zeros(len(x), np.int64)
+    best_d = np.full(len(x), np.inf)
+    for c, m in enumerate(centers):
+        d = (x[:, 0] - m[0]) ** 2 + (x[:, 1] - m[1]) ** 2 + (x[:, 2] - m[2]) ** 2
+        closer = d < best_d
+        best[closer], best_d[closer] = c, d[closer]
+    return best
+
+
 REGION_IOU_MIN = 0.86  # bölge adayı: doldurulmuş bölge ile uydurulan elipsin örtüşmesi
 
 
@@ -120,14 +182,11 @@ def _region_candidates(small: np.ndarray) -> list[Ellipse]:
     kadrajdan taşan tabak. Kalite = doldurulmuş bölge ile elipsin IoU'su (görüntü içinde)."""
     H, W = small.shape[:2]
     lab = cv2.cvtColor(cv2.GaussianBlur(small, (7, 7), 0), cv2.COLOR_BGR2LAB).astype(np.float32)
-    feats = (lab * np.array([0.5, 1.0, 1.0], np.float32)).reshape(-1, 3)  # gölgeye dayanıklılık: L'nin ağırlığı az
-    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
-    cv2.setRNGSeed(0)
+    feats = (lab * np.array([0.5, 1.0, 1.0], np.float32)).astype(np.float64)  # gölgeye dayanıklılık: L'nin ağırlığı az
     out: list[Ellipse] = []
     k3 = np.ones((5, 5), np.uint8)
     for k in (3, 4):
-        _, labels, _ = cv2.kmeans(feats, k, None, crit, 2, cv2.KMEANS_PP_CENTERS)
-        labels = labels.reshape(H, W)
+        labels = _kmeans(feats.reshape(H, W, 3), k)
         for c in range(k):
             m = cv2.morphologyEx((labels == c).astype(np.uint8), cv2.MORPH_OPEN, k3)
             n, cc, stats, _ = cv2.connectedComponentsWithStats(m)
@@ -137,6 +196,8 @@ def _region_candidates(small: np.ndarray) -> list[Ellipse]:
                 comp = (cc == i).astype(np.uint8)
                 cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
                 cnt = max(cnts, key=cv2.contourArea)
+                if _rect_fill(cnt) > MAX_RECT_FILL:  # tepsi / masa örtüsü / kutu
+                    continue
                 filled = np.zeros_like(comp)
                 cv2.drawContours(filled, [cnt], -1, 1, -1)
                 pts = cnt[:, 0, :]
@@ -175,7 +236,7 @@ def find_plate(img_bgr: np.ndarray, return_all: bool = False):
     contours, _ = cv2.findContours(cv2.dilate(edges, np.ones((3, 3), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
     cands: list[Ellipse] = []
     for c in contours:
-        if len(c) < 40:
+        if len(c) < 40 or _rect_fill(c) > MAX_RECT_FILL:
             continue
         (cx, cy), (w, h), ang = cv2.fitEllipse(c)
         a, b = max(w, h) / 2, min(w, h) / 2
@@ -238,6 +299,9 @@ def _local_std(gray: np.ndarray, k: int = 7) -> np.ndarray:
 
 def _grabcut(small: np.ndarray, gc: np.ndarray, iters: int) -> np.ndarray:
     bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    # GrabCut GMM'leri cv::theRNG ile başlatır. Python'da tekrarlanabilirlik için tohumlanır; Dart'ta (opencv_dart)
+    # tohum ayarlanamıyor → iki taraf GrabCut'ta birkaç piksel ayrışabilir, golden test bu yüzden toleranslı.
+    cv2.setRNGSeed(0)
     try:
         cv2.grabCut(small, gc, None, bgd, fgd, iters, cv2.GC_INIT_WITH_MASK)
     except cv2.error:
