@@ -1,74 +1,324 @@
-"""M2 — Tabak ve yemek geometrisi (model yok, klasik OpenCV). Rol B, H2 prototip.
+"""M2 — Tabak ve yemek geometrisi (#14). Model yok, yalnızca OpenCV; foto başına ~50 ms (Python, 2 çekirdek).
 
-Akış: kenar haritası → elips fit (tabak) → eğim → homografi (elips→daire) → yemek maskesi → özellikler.
-Bu ilk sürüm kasıtlı olarak basit; FPB'de değerlendirip iyileştirin (Hough/RANSAC elips, PA1 kodu).
-Dart portu (opencv_dart) bu dosyadaki adımları birebir izlemeli.
+Akış:
+  1. Küçült (uzun kenar 640) → kenar haritası (Canny, otomatik eşik)
+  2. Tabak: konturlardan elips ADAYLARI → her aday, çevresi boyunca kenar desteği + boyut + merkezilik ile puanlanır
+  3. Eğim: acos(b/a)
+  4. Yemek maskesi: tabak kenar halkasının rengi (Lab) referans → renkten uzak pikseller tohum → GrabCut ile iyileştir
+  5. Özellikler: log(yemek alanı / tabak alanı), tabak göreli boyutu, eğim, kap türü (tabak / kase / yok)
+
+Not (rapora): Zayıf perspektif (affine) varsayımı altında alan ORANI korunur; bu yüzden oranı doğrudan görüntü
+uzayında hesaplıyoruz. rectify() yalnızca görselleştirme ve ileride tam homografi için duruyor.
+Dart portu (app/lib/m2_geometry, #30) bu dosyadaki adımları ve sabitleri birebir izlemeli.
+
+Kendi fotoğraflarında denemek için (her biri için tabak/maske çizilmiş bir görsel kaydeder):
+  python -m kalori.m2_geometry.features foto.jpg klasor/ --out runs/m2_debug
 """
 
 from __future__ import annotations
 
+import argparse
+import json
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
 import cv2
 import numpy as np
 
+WORK_SIDE = 640  # tabak bulma çözünürlüğü (uzun kenar)
+MASK_SIDE = 320  # GrabCut çözünürlüğü (süreyi belirleyen adım; 640'ta ~4x yavaş)
+MIN_PLATE_REL = 0.06  # tabak elipsi görüntünün en az bu kadarı
+MAX_PLATE_REL = 0.95
+MIN_AXIS_RATIO = 0.35  # b/a; daha basık elipsler (~70° eğim) güvenilmez
+SUPPORT_MIN = 0.45  # elips çevresinin en az bu kadarı kenar pikseli üstünde olmalı
+RIM_IN, RIM_OUT = 0.82, 0.94  # tabak rengi bu halkadan örneklenir (yarıçap oranı)
+COLOR_THR_MIN = 27.0  # Lab uzaklığı alt sınırı (katı: renk farkı)
+L_WEIGHT = 0.15  # katı eşikte parlaklığın ağırlığı: gölge çoğunlukla koyulaşmadır, renk az değişir
+L_WEIGHT_LENIENT, COLOR_THR_MIN_LENIENT = 0.35, 12.0  # esnek eşik: koyu/dokulu yemek ve yedek yol
+RIM_SAME_THR = 15.0  # kase çeperi: iç ve dış bandın renk farkı bundan küçükse aynı malzeme
+TEX_THR = 14.0  # yerel L std (7x7): gölge pürüzsüz (~6-11), üzüm/pirinç dokulu
 
-def find_plate(img_bgr: np.ndarray, min_rel_area: float = 0.08):
-    """En büyük, yeterince elips benzeri konturu tabak kabul eder. Dönüş: ((cx,cy),(w,h),angle) veya None."""
-    gray = cv2.GaussianBlur(cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY), (5, 5), 0)
-    edges = cv2.Canny(gray, 40, 120)
-    edges = cv2.dilate(edges, np.ones((3, 3), np.uint8))
-    contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+
+@dataclass
+class Ellipse:
+    cx: float
+    cy: float
+    a: float  # yarı büyük eksen (px)
+    b: float  # yarı küçük eksen
+    angle: float  # derece, OpenCV fitEllipse açısı (büyük eksenin yönü değil, w ekseninin açısı)
+    score: float = 0.0
+    support: float = 0.0
+
+    def cv(self, scale: float = 1.0):
+        # OpenCV ((cx,cy),(w,h),angle) — w, angle yönündeki tam eksen
+        return ((self.cx * scale, self.cy * scale), (2 * self._w * scale, 2 * self._h * scale), self.angle)
+
+    _w: float = 0.0
+    _h: float = 0.0
+
+    @property
+    def area(self) -> float:
+        return float(np.pi * self.a * self.b)
+
+    def scaled(self, s: float) -> Ellipse:
+        return Ellipse(
+            self.cx * s,
+            self.cy * s,
+            self.a * s,
+            self.b * s,
+            self.angle,
+            self.score,
+            self.support,
+            self._w * s,
+            self._h * s,
+        )
+
+
+def _resize(img: np.ndarray, side: int = WORK_SIDE) -> tuple[np.ndarray, float]:
+    h, w = img.shape[:2]
+    s = side / max(h, w)
+    if s >= 1:
+        return img, 1.0
+    return cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA), s
+
+
+def _edges(gray: np.ndarray) -> np.ndarray:
+    g = cv2.GaussianBlur(gray, (5, 5), 0)
+    v = float(np.median(g))
+    lo, hi = int(max(0, 0.66 * v)), int(min(255, 1.33 * v))
+    e = cv2.Canny(g, max(lo, 20), max(hi, 60))
+    return e
+
+
+def _ellipse_mask(shape, e: Ellipse, scale_r: float = 1.0, thickness: int = -1) -> np.ndarray:
+    m = np.zeros(shape[:2], np.uint8)
+    cv2.ellipse(m, ((e.cx, e.cy), (2 * e._w * scale_r, 2 * e._h * scale_r), e.angle), 255, thickness)
+    return m
+
+
+def _support(edges_dil: np.ndarray, e: Ellipse, n: int = 180) -> float:
+    """Elips çevresinden n nokta; kaçı (genişletilmiş) kenar haritası üstünde?"""
+    t = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    ang = np.radians(e.angle)
+    x = e.cx + e._w * np.cos(t) * np.cos(ang) - e._h * np.sin(t) * np.sin(ang)
+    y = e.cy + e._w * np.cos(t) * np.sin(ang) + e._h * np.sin(t) * np.cos(ang)
+    H, W = edges_dil.shape
+    inside = (x >= 0) & (x < W) & (y >= 0) & (y < H)
+    if inside.mean() < 0.5:  # tabağın yarısından fazlası kadraj dışında
+        return 0.0
+    xi, yi = x[inside].astype(int), y[inside].astype(int)
+    return float((edges_dil[yi, xi] > 0).mean() * inside.mean() ** 0.5)
+
+
+REGION_IOU_MIN = 0.86  # bölge adayı: doldurulmuş bölge ile uydurulan elipsin örtüşmesi
+
+
+def _region_candidates(small: np.ndarray) -> list[Ellipse]:
+    """Renk kümelemesi → büyük, deliksiz (yemek deliği doldurulmuş), elipse benzeyen bölgeler.
+    Kenar tabanlı yolun kaçırdığı durumlar için: düşük kontrast (kırmızı tabak / ahşap masa), desenli kenar,
+    kadrajdan taşan tabak. Kalite = doldurulmuş bölge ile elipsin IoU'su (görüntü içinde)."""
+    H, W = small.shape[:2]
+    lab = cv2.cvtColor(cv2.GaussianBlur(small, (7, 7), 0), cv2.COLOR_BGR2LAB).astype(np.float32)
+    feats = (lab * np.array([0.5, 1.0, 1.0], np.float32)).reshape(-1, 3)  # gölgeye dayanıklılık: L'nin ağırlığı az
+    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
+    cv2.setRNGSeed(0)
+    out: list[Ellipse] = []
+    k3 = np.ones((5, 5), np.uint8)
+    for k in (3, 4):
+        _, labels, _ = cv2.kmeans(feats, k, None, crit, 2, cv2.KMEANS_PP_CENTERS)
+        labels = labels.reshape(H, W)
+        for c in range(k):
+            m = cv2.morphologyEx((labels == c).astype(np.uint8), cv2.MORPH_OPEN, k3)
+            n, cc, stats, _ = cv2.connectedComponentsWithStats(m)
+            for i in range(1, n):
+                if stats[i, cv2.CC_STAT_AREA] < MIN_PLATE_REL * H * W * 0.5:
+                    continue
+                comp = (cc == i).astype(np.uint8)
+                cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+                cnt = max(cnts, key=cv2.contourArea)
+                filled = np.zeros_like(comp)
+                cv2.drawContours(filled, [cnt], -1, 1, -1)
+                pts = cnt[:, 0, :]
+                on_border = (pts[:, 0] <= 1) | (pts[:, 1] <= 1) | (pts[:, 0] >= W - 2) | (pts[:, 1] >= H - 2)
+                fit = pts[~on_border]  # kadraj kenarındaki düz parça elipsi bozmasın
+                if len(fit) < 30 or on_border.mean() > 0.35:  # çoğu kadraj kenarı: masa, tabak değil
+                    continue
+                hole = float(filled.sum() - comp.sum()) / float(filled.sum())
+                if hole < 0.015:  # tabakta yemek olur → bölgede delik; deliksiz yuvarlak bölge yemeğin kendisidir
+                    continue
+                (cx, cy), (w, h), ang = cv2.fitEllipse(fit.reshape(-1, 1, 2))
+                a, b = max(w, h) / 2, min(w, h) / 2
+                if b <= 0 or b / a < MIN_AXIS_RATIO or not MIN_PLATE_REL <= np.pi * a * b / (H * W) <= MAX_PLATE_REL:
+                    continue
+                e = Ellipse(cx, cy, a, b, ang, _w=w / 2, _h=h / 2)
+                em = _ellipse_mask(small.shape, e) > 0
+                inter = float((em & (filled > 0)).sum())
+                iou = inter / float((em | (filled > 0)).sum() + 1e-6)
+                inside = em.sum() / (np.pi * a * b + 1e-6)
+                if iou < REGION_IOU_MIN or inside < 0.5:
+                    continue
+                e.support = iou
+                centrality = 1 - np.hypot((cx - W / 2) / W, (cy - H / 2) / H)
+                e.score = iou * (np.pi * a * b / (H * W)) ** 0.5 * centrality
+                out.append(e)
+    return out
+
+
+def find_plate(img_bgr: np.ndarray, return_all: bool = False):
+    """En iyi tabak elipsi (orijinal görüntü koordinatlarında) ya da None."""
+    small, s = _resize(img_bgr)
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    edges = _edges(gray)
+    edges_dil = cv2.dilate(edges, np.ones((5, 5), np.uint8))
     H, W = gray.shape
-    best, best_area = None, 0.0
+    contours, _ = cv2.findContours(cv2.dilate(edges, np.ones((3, 3), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
+    cands: list[Ellipse] = []
     for c in contours:
-        if len(c) < 50:
+        if len(c) < 40:
             continue
-        ell = cv2.fitEllipse(c)
-        (_, _), (w, h), _ = ell
-        area = np.pi * w * h / 4
-        if area < min_rel_area * H * W or area > 0.98 * H * W:
+        (cx, cy), (w, h), ang = cv2.fitEllipse(c)
+        a, b = max(w, h) / 2, min(w, h) / 2
+        if b <= 0 or b / a < MIN_AXIS_RATIO:
             continue
-        # elips uyumu: kontur alanı / elips alanı
-        fill = cv2.contourArea(cv2.convexHull(c)) / (area + 1e-6)
-        if 0.85 < fill < 1.15 and area > best_area:
-            best, best_area = ell, area
-    return best
+        rel = np.pi * a * b / (H * W)
+        if not (MIN_PLATE_REL <= rel <= MAX_PLATE_REL):
+            continue
+        e = Ellipse(cx, cy, a, b, ang, _w=w / 2, _h=h / 2)
+        e.support = _support(edges_dil, e)
+        if e.support < SUPPORT_MIN:
+            continue
+        centrality = 1 - np.hypot((cx - W / 2) / W, (cy - H / 2) / H)
+        e.score = e.support * (rel**0.5) * centrality
+        cands.append(e)
+    cands += _region_candidates(small)
+    cands = _dedupe(sorted(cands, key=lambda e: -e.score))
+    out = [e.scaled(1 / s) for e in cands]
+    if return_all:
+        return out
+    return out[0] if out else None
 
 
-def tilt_deg(ellipse) -> float:
-    (_, _), (w, h), _ = ellipse
-    a, b = max(w, h), min(w, h)
-    return float(np.degrees(np.arccos(np.clip(b / a, 0, 1))))
+def _dedupe(cands: list[Ellipse]) -> list[Ellipse]:
+    keep: list[Ellipse] = []
+    for e in cands:
+        if all(abs(e.cx - k.cx) + abs(e.cy - k.cy) > 0.1 * k.a or abs(e.a - k.a) > 0.1 * k.a for k in keep):
+            keep.append(e)
+    return keep
 
 
-def rectify(img: np.ndarray, ellipse) -> tuple[np.ndarray, np.ndarray]:
-    """Elipsi daireye çeviren afin/homografi yaklaşımı (küçük açılar için yeterli; sonra tam homografi)."""
-    (cx, cy), (w, h), ang = ellipse
-    a = max(w, h)
-    M = cv2.getRotationMatrix2D((cx, cy), ang, 1.0)
-    S = np.array([[a / w, 0, 0], [0, a / h, 0], [0, 0, 1]])
-    T1 = np.array([[1, 0, -cx], [0, 1, -cy], [0, 0, 1]])
-    T2 = np.array([[1, 0, cx], [0, 1, cy], [0, 0, 1]])
-    R = np.vstack([M, [0, 0, 1]])
-    Hm = T2 @ S @ T1 @ R
-    out = cv2.warpPerspective(img, Hm, (img.shape[1], img.shape[0]))
-    return out, Hm
+def _inner_rim(cands: list[Ellipse], plate: Ellipse, img_bgr: np.ndarray) -> Ellipse | None:
+    """Tabakla eş merkezli, belirgin biçimde küçük ikinci elips = kase iç çeperi. Yuvarlak yemek (simit, domates)
+    de böyle bir elips verir; ayırt etmek için: çeperde iki yanın rengi aynıdır (aynı malzeme), yemekte değildir."""
+    small, s = _resize(img_bgr, MASK_SIDE)
+    lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB).astype(np.float32) * np.array([L_WEIGHT, 1, 1], np.float32)
+    for e in cands:
+        if e is plate:
+            continue
+        if np.hypot(e.cx - plate.cx, e.cy - plate.cy) < 0.08 * plate.a and 0.55 < e.a / plate.a < 0.88:
+            es = e.scaled(s)
+            m_in = (_ellipse_mask(small.shape, es, 0.97) > 0) & ~(_ellipse_mask(small.shape, es, 0.88) > 0)
+            m_out = (_ellipse_mask(small.shape, es, 1.12) > 0) & ~(_ellipse_mask(small.shape, es, 1.03) > 0)
+            if m_in.any() and m_out.any():
+                d = np.linalg.norm(np.median(lab[m_in], 0) - np.median(lab[m_out], 0))
+                if d < RIM_SAME_THR:
+                    return e
+    return None
 
 
-def food_mask(img_rect: np.ndarray, center, radius: float, iters: int = 3) -> np.ndarray:
-    """Tabak dairesi içinde GrabCut; kenar şeridi kesin arka plan."""
-    mask = np.full(img_rect.shape[:2], cv2.GC_BGD, np.uint8)
-    cv2.circle(mask, tuple(map(int, center)), int(radius * 0.97), cv2.GC_PR_BGD, -1)
-    cv2.circle(mask, tuple(map(int, center)), int(radius * 0.6), cv2.GC_PR_FGD, -1)
-    bgd, fgd = np.zeros((1, 65)), np.zeros((1, 65))
-    cv2.grabCut(img_rect, mask, None, bgd, fgd, iters, cv2.GC_INIT_WITH_MASK)
-    return np.isin(mask, [cv2.GC_FGD, cv2.GC_PR_FGD]).astype(np.uint8)
+def tilt_deg(e: Ellipse) -> float:
+    return float(np.degrees(np.arccos(np.clip(e.b / e.a, 0, 1))))
+
+
+def _local_std(gray: np.ndarray, k: int = 7) -> np.ndarray:
+    g = gray.astype(np.float32)
+    m = cv2.blur(g, (k, k))
+    return np.sqrt(np.maximum(cv2.blur(g * g, (k, k)) - m * m, 0))
+
+
+def _grabcut(small: np.ndarray, gc: np.ndarray, iters: int) -> np.ndarray:
+    bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    try:
+        cv2.grabCut(small, gc, None, bgd, fgd, iters, cv2.GC_INIT_WITH_MASK)
+    except cv2.error:
+        pass
+    m = np.isin(gc, [cv2.GC_FGD, cv2.GC_PR_FGD]).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, lab_, stats, _ = cv2.connectedComponentsWithStats(m)
+    if n > 1:  # küçük kırıntıları at (en büyük bileşenin %3'ünden küçükler)
+        big = stats[1:, cv2.CC_STAT_AREA].max()
+        for i in range(1, n):
+            if stats[i, cv2.CC_STAT_AREA] < 0.03 * big:
+                m[lab_ == i] = 0
+    return m
+
+
+def food_mask(img_bgr: np.ndarray, plate: Ellipse | None, iters: int = 3) -> np.ndarray:
+    """uint8 {0,1} maske, orijinal çözünürlükte. Tabak yoksa merkez dikdörtgenle GrabCut.
+
+    Tohumlar (tabak varsa), referans = tabak kenar halkasının Lab rengi:
+      yemek ⇐ renkçe uzak (katı eşik; parlaklık az sayılır → gölge dışarıda)
+              ya da parlaklık+renkçe uzak VE dokulu (koyu yemek: üzüm; gölge pürüzsüzdür)
+    GrabCut sonrası maske tabağın %1'inden küçükse (beyaz tabakta beyaz yemek): esnek eşikle bir kez daha."""
+    small, s = _resize(img_bgr, MASK_SIDE)
+    H, W = small.shape[:2]
+    if plate is None:
+        gc = np.full((H, W), cv2.GC_PR_BGD, np.uint8)
+        gc[H // 6 : 5 * H // 6, W // 6 : 5 * W // 6] = cv2.GC_PR_FGD
+        gc[: H // 20], gc[-H // 20 :], gc[:, : W // 20], gc[:, -W // 20 :] = (cv2.GC_BGD,) * 4
+        m = _grabcut(small, gc, iters)
+        return cv2.resize(m, (img_bgr.shape[1], img_bgr.shape[0]), interpolation=cv2.INTER_NEAREST)
+
+    p = plate.scaled(s)
+    inner = _ellipse_mask(small.shape, p, RIM_IN) > 0
+    ring = (_ellipse_mask(small.shape, p, RIM_OUT) > 0) & ~inner
+    lab = cv2.cvtColor(small, cv2.COLOR_BGR2LAB).astype(np.float32)
+    ref = np.median(lab[ring], axis=0) if ring.any() else lab[inner].mean(0)
+    tex = _local_std(lab[..., 0])
+
+    def dist_thr(lw: float, floor: float):
+        d = np.linalg.norm((lab - ref) * np.array([lw, 1, 1], np.float32), axis=2)
+        d_in = np.clip(d[inner], 0, 255).astype(np.uint8) if inner.any() else np.zeros(1, np.uint8)
+        t, _ = cv2.threshold(d_in.reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        return d, max(t, floor)
+
+    d_c, t_c = dist_thr(L_WEIGHT, COLOR_THR_MIN)
+    d_l, t_l = dist_thr(L_WEIGHT_LENIENT, COLOR_THR_MIN_LENIENT)
+    plate_px = max(int(inner.sum()), 1)
+
+    def run(fg: np.ndarray, sure: np.ndarray) -> np.ndarray:
+        gc = np.full((H, W), cv2.GC_BGD, np.uint8)
+        gc[_ellipse_mask(small.shape, p, 0.98) > 0] = cv2.GC_PR_BGD
+        gc[inner & fg] = cv2.GC_PR_FGD
+        gc[inner & sure] = cv2.GC_FGD
+        gc[ring & (d_c < t_c * 0.5)] = cv2.GC_BGD
+        if not (inner & fg).any():
+            return np.zeros((H, W), np.uint8)
+        return _grabcut(small, gc, iters)
+
+    m = run((d_c > t_c) | ((d_l > t_l) & (tex > TEX_THR)), d_c > 2 * t_c)
+    if m.sum() < 0.01 * plate_px:  # katı yol ~boş: yemek tabakla aynı renkte
+        m = run(d_l > t_l, d_l > 2 * t_l)
+    return cv2.resize(m, (img_bgr.shape[1], img_bgr.shape[0]), interpolation=cv2.INTER_NEAREST)
+
+
+def rectify(img: np.ndarray, e: Ellipse) -> tuple[np.ndarray, np.ndarray]:
+    """Elipsi daireye çeviren affine dönüşüm (görselleştirme için)."""
+    ang = np.radians(e.angle)
+    R = np.array([[np.cos(ang), np.sin(ang)], [-np.sin(ang), np.cos(ang)]])  # w eksenini x'e hizala
+    S = np.diag([e.a / e._w if e._w else 1, e.a / e._h if e._h else 1])
+    A = R.T @ S @ R
+    t = np.array([e.cx, e.cy]) - A @ np.array([e.cx, e.cy])
+    M = np.hstack([A, t[:, None]]).astype(np.float32)
+    return cv2.warpAffine(img, M, (img.shape[1], img.shape[0])), M
 
 
 def extract(
-    img_bgr: np.ndarray,
-    plate_diameter_cm: float = 26.0,
-    diameter_source: str = "default",
-) -> dict:
+    img_bgr: np.ndarray, plate_diameter_cm: float = 26.0, diameter_source: str = "default", return_debug: bool = False
+):
+    """contracts/geometry_features.schema.json'a uyan sözlük. Tabak bulunamazsa hata vermez, plate_found=False.
+    return_debug=True: (özellikler, {"mask", "plate", "candidates", "food_rel_size"}) — #21 ve görselleştirme için."""
+    t0 = time.perf_counter()
     H, W = img_bgr.shape[:2]
     out = {
         "schema_version": 1,
@@ -81,20 +331,73 @@ def extract(
         "plate_diameter_cm": plate_diameter_cm,
         "diameter_source": diameter_source,
     }
-    ell = find_plate(img_bgr)
-    if ell is None:
-        return out
-    (cx, cy), (w, h), ang = ell
-    rect, _ = rectify(img_bgr, ell)
-    r = max(w, h) / 2
-    m = food_mask(rect, (cx, cy), r)
-    plate_area = np.pi * r * r
-    out.update(
-        plate_found=True,
-        container="plate",  # TODO: kase ayrımı (iç gölge / derinlik / sınıf)
-        ellipse={"cx": cx, "cy": cy, "a": max(w, h) / 2, "b": min(w, h) / 2, "angle_deg": ang},
-        log_area_ratio=float(np.log(max(m.sum(), 1) / plate_area)),
-        plate_rel_size=float(np.pi * w * h / 4 / (H * W)),
-        tilt_deg=tilt_deg(ell),
-    )
+    cands = find_plate(img_bgr, return_all=True)
+    plate = cands[0] if cands else None
+    m = food_mask(img_bgr, plate)
+    food_px = float(m.sum())
+    if plate is not None:
+        out.update(
+            plate_found=True,
+            container="bowl" if _inner_rim(cands, plate, img_bgr) is not None else "plate",
+            ellipse={"cx": plate.cx, "cy": plate.cy, "a": plate.a, "b": plate.b, "angle_deg": plate.angle},
+            log_area_ratio=float(np.log(max(food_px, 1.0) / plate.area)),
+            plate_rel_size=plate.area / (H * W),
+            tilt_deg=tilt_deg(plate),
+        )
+    out["latency_ms"] = (time.perf_counter() - t0) * 1000
+    if return_debug:
+        return out, {"mask": m, "plate": plate, "candidates": cands, "food_rel_size": food_px / (H * W)}
     return out
+
+
+def draw_debug(img_bgr: np.ndarray, feats: dict, dbg: dict) -> np.ndarray:
+    vis = img_bgr.copy()
+    m = dbg["mask"].astype(bool)
+    vis[m] = (0.5 * vis[m] + 0.5 * np.array([0, 0, 255])).astype(np.uint8)
+    for i, e in enumerate(dbg["candidates"][:4]):
+        cv2.ellipse(vis, e.cv(), (0, 255, 0) if i == 0 else (200, 200, 0), 3 if i == 0 else 1, cv2.LINE_AA)
+    txt = (
+        f"{feats['container']} tilt={feats['tilt_deg']:.0f} logA={feats['log_area_ratio']:.2f}"
+        if feats["plate_found"]
+        else f"tabak yok food_rel={dbg['food_rel_size']:.2f}"
+    )
+    cv2.putText(vis, txt, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2, cv2.LINE_AA)
+    return vis
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description="M2'yi kendi fotoğraflarında dene")
+    ap.add_argument("paths", nargs="+", help="görüntü dosyaları ya da klasörler")
+    ap.add_argument("--out", default="runs/m2_debug")
+    ap.add_argument("--plate-cm", type=float, default=26.0)
+    a = ap.parse_args(argv)
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    files = []
+    for p in map(Path, a.paths):
+        files += sorted(q for q in p.rglob("*") if q.suffix.lower() in (".jpg", ".jpeg", ".png")) if p.is_dir() else [p]
+    rows = []
+    for f in files:
+        img = cv2.imread(str(f))
+        if img is None:
+            print(f"okunamadı: {f}")
+            continue
+        feats, dbg = extract(img, plate_diameter_cm=a.plate_cm, return_debug=True)
+        vis = draw_debug(img, feats, dbg)
+        s = 900 / max(vis.shape[:2])
+        cv2.imwrite(str(out / f"{f.stem}_m2.jpg"), cv2.resize(vis, None, fx=s, fy=s, interpolation=cv2.INTER_AREA))
+        rows.append(
+            {
+                "file": str(f),
+                **{k: feats[k] for k in ("plate_found", "container", "tilt_deg", "log_area_ratio")},
+                "food_rel_size": dbg["food_rel_size"],
+                "ms": round(feats["latency_ms"], 1),
+            }
+        )
+        print(json.dumps(rows[-1], ensure_ascii=False))
+    (out / "summary.json").write_text(json.dumps(rows, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"→ {out}  (tabak bulundu: {sum(r['plate_found'] for r in rows)}/{len(rows)})")
+
+
+if __name__ == "__main__":
+    main()
