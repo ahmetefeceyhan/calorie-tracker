@@ -1,0 +1,238 @@
+# 25 yemeğin tipik ev tarifi. Besin tablosu bunlardan üretilir: python -m kalori.m6_nutrition.build_table
+# Kaynak: USDA FoodData Central, SR Legacy (2018-04), kamu malı. `food` USDA açıklamasıyla birebir aynı olmalı.
+# g: tarife giren ağırlık (kızartmada yalnızca emilen yağ). cooked_g: pişmiş partinin toplam ağırlığı.
+# Ağırlıklar varsayımdır, tartılmadı. `assumption` virgül içeremez.
+recipes:
+  - name: asure
+    assumption: "bulgur + nohut + fasulye + kuru meyve + seker + ceviz; bol sulu"
+    cooked_g: 1400
+    ingredients:
+      - {fdc_id: 170688, food: "Bulgur, dry", g: 150}
+      - {fdc_id: 173756, food: "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw", g: 50}
+      - {fdc_id: 175202, food: "Beans, white, mature seeds, raw", g: 50}
+      - {fdc_id: 169655, food: "Sugars, granulated", g: 200}
+      - {fdc_id: 173941, food: "Apricots, dried, sulfured, uncooked", g: 60}
+      - {fdc_id: 168165, food: "Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)", g: 50}
+      - {fdc_id: 174665, food: "Figs, dried, uncooked", g: 50}
+      - {fdc_id: 170187, food: "Nuts, walnuts, english", g: 40}
+  - name: baklava
+    assumption: "cevizli-fistikli; tereyagli yufka + seker serbeti"
+    cooked_g: 1150
+    ingredients:
+      - {fdc_id: 172791, food: "Phyllo dough", g: 400}
+      - {fdc_id: 173430, food: "Butter, without salt", g: 220}
+      - {fdc_id: 170187, food: "Nuts, walnuts, english", g: 100}
+      - {fdc_id: 170184, food: "Nuts, pistachio nuts, raw", g: 100}
+      - {fdc_id: 169655, food: "Sugars, granulated", g: 380}
+  - name: biber_dolmasi
+    assumption: "zeytinyagli pirincli ic"
+    cooked_g: 1300
+    ingredients:
+      - {fdc_id: 170427, food: "Peppers, sweet, green, raw", g: 700}
+      - {fdc_id: 168877, food: "Rice, white, long-grain, regular, raw, enriched", g: 200}
+      - {fdc_id: 170000, food: "Onions, raw", g: 200}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 150}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 80}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 20}
+  - name: borek
+    assumption: "peynirli tepsi boregi; yufka + beyaz peynir + sut-yumurta-yag harci"
+    cooked_g: 950
+    ingredients:
+      - {fdc_id: 172791, food: "Phyllo dough", g: 400}
+      - {fdc_id: 173420, food: "Cheese, feta", g: 250}
+      - {fdc_id: 171265, food: "Milk, whole, 3.25% milkfat, with added vitamin D", g: 200}
+      - {fdc_id: 171287, food: "Egg, whole, raw, fresh", g: 100}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 90}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 20}
+  - name: cig_kofte
+    assumption: "etsiz; bulgur + salca + sogan + yag"
+    cooked_g: 1000
+    ingredients:
+      - {fdc_id: 170688, food: "Bulgur, dry", g: 400}
+      - {fdc_id: 170459, food: "Tomato products, canned, paste, without salt added (Includes foods for USDA's Food Distribution Program)", g: 120}
+      - {fdc_id: 170000, food: "Onions, raw", g: 100}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 50}
+      - {fdc_id: 170932, food: "Spices, pepper, red or cayenne", g: 15}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 30}
+  - name: enginar
+    assumption: "zeytinyagli enginar; bezelye + havuc"
+    cooked_g: 900
+    ingredients:
+      - {fdc_id: 169205, food: "Artichokes, (globe or french), raw", g: 600}
+      - {fdc_id: 170419, food: "Peas, green, raw", g: 100}
+      - {fdc_id: 170393, food: "Carrots, raw", g: 100}
+      - {fdc_id: 170000, food: "Onions, raw", g: 80}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 60}
+      - {fdc_id: 167747, food: "Lemon juice, raw", g: 30}
+  - name: et_sote
+    assumption: "dana kusbasi + sebze; az sivi yag"
+    cooked_g: 750
+    ingredients:
+      - {fdc_id: 170810, food: "Beef, chuck for stew, separable lean and fat, choice, raw", g: 600}
+      - {fdc_id: 170000, food: "Onions, raw", g: 150}
+      - {fdc_id: 170427, food: "Peppers, sweet, green, raw", g: 100}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 150}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 40}
+  - name: gozleme
+    assumption: "peynirli; un hamuru + beyaz peynir; sacda az yag"
+    cooked_g: 550
+    ingredients:
+      - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 300}
+      - {fdc_id: 173420, food: "Cheese, feta", g: 150}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 30}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 20}
+  - name: hamsi
+    assumption: "misir ununa bulanmis hamsi tava; emilen yag dahil"
+    cooked_g: 420
+    ingredients:
+      - {fdc_id: 174182, food: "Fish, anchovy, european, raw", g: 500}
+      - {fdc_id: 169697, food: "Cornmeal, whole-grain, yellow", g: 50}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 50}
+  - name: hunkar_begendi
+    assumption: "koz patlican pureli besamel uzerinde kuzu eti"
+    cooked_g: 1150
+    ingredients:
+      - {fdc_id: 169228, food: "Eggplant, raw", g: 700}
+      - {fdc_id: 174370, food: "Lamb, ground, raw", g: 350}
+      - {fdc_id: 171265, food: "Milk, whole, 3.25% milkfat, with added vitamin D", g: 250}
+      - {fdc_id: 173430, food: "Butter, without salt", g: 50}
+      - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 30}
+      - {fdc_id: 170845, food: "Cheese, mozzarella, whole milk", g: 50}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 150}
+      - {fdc_id: 170000, food: "Onions, raw", g: 80}
+  - name: icli_kofte
+    assumption: "kizartma; bulgur kabuk + kiymali cevizli ic; emilen yag dahil"
+    cooked_g: 950
+    ingredients:
+      - {fdc_id: 170688, food: "Bulgur, dry", g: 300}
+      - {fdc_id: 174036, food: "Beef, ground, 80% lean meat / 20% fat, raw", g: 350}
+      - {fdc_id: 170000, food: "Onions, raw", g: 150}
+      - {fdc_id: 170187, food: "Nuts, walnuts, english", g: 50}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 90}
+  - name: ispanak
+    assumption: "pirincli ispanak yemegi"
+    cooked_g: 900
+    ingredients:
+      - {fdc_id: 168462, food: "Spinach, raw", g: 1000}
+      - {fdc_id: 170000, food: "Onions, raw", g: 120}
+      - {fdc_id: 168877, food: "Rice, white, long-grain, regular, raw, enriched", g: 50}
+      - {fdc_id: 170459, food: "Tomato products, canned, paste, without salt added (Includes foods for USDA's Food Distribution Program)", g: 30}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 50}
+  - name: izmir_kofte
+    assumption: "kofte + patates + domates sosu; patates kizartma yagi dahil"
+    cooked_g: 1300
+    ingredients:
+      - {fdc_id: 174036, food: "Beef, ground, 80% lean meat / 20% fat, raw", g: 500}
+      - {fdc_id: 170026, food: "Potatoes, flesh and skin, raw", g: 600}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 200}
+      - {fdc_id: 170000, food: "Onions, raw", g: 100}
+      - {fdc_id: 174928, food: "Bread, crumbs, dry, grated, plain", g: 50}
+      - {fdc_id: 171287, food: "Egg, whole, raw, fresh", g: 50}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 60}
+  - name: karniyarik
+    assumption: "kizarmis patlican + kiymali ic; emilen yag dahil"
+    cooked_g: 1100
+    ingredients:
+      - {fdc_id: 169228, food: "Eggplant, raw", g: 900}
+      - {fdc_id: 174036, food: "Beef, ground, 80% lean meat / 20% fat, raw", g: 300}
+      - {fdc_id: 170000, food: "Onions, raw", g: 150}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 150}
+      - {fdc_id: 170427, food: "Peppers, sweet, green, raw", g: 80}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 100}
+  - name: kebap
+    assumption: "Adana kebap; yalnizca et (lavas ve garnitur haric); izgarada akan yag dusulmus pismis kiyma"
+    cooked_g: 420
+    ingredients:
+      - {fdc_id: 172544, food: "Lamb, ground, cooked, broiled", g: 390}
+      - {fdc_id: 170427, food: "Peppers, sweet, green, raw", g: 50}
+      - {fdc_id: 170932, food: "Spices, pepper, red or cayenne", g: 10}
+  - name: kisir
+    assumption: "bulgur + salca + zeytinyagi + bol yesillik"
+    cooked_g: 950
+    ingredients:
+      - {fdc_id: 170688, food: "Bulgur, dry", g: 250}
+      - {fdc_id: 170459, food: "Tomato products, canned, paste, without salt added (Includes foods for USDA's Food Distribution Program)", g: 60}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 60}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 150}
+      - {fdc_id: 170000, food: "Onions, raw", g: 80}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 60}
+      - {fdc_id: 167747, food: "Lemon juice, raw", g: 30}
+  - name: kuru_fasulye
+    assumption: "etsiz; salcali sulu yemek"
+    cooked_g: 1200
+    ingredients:
+      - {fdc_id: 175202, food: "Beans, white, mature seeds, raw", g: 350}
+      - {fdc_id: 170000, food: "Onions, raw", g: 120}
+      - {fdc_id: 170459, food: "Tomato products, canned, paste, without salt added (Includes foods for USDA's Food Distribution Program)", g: 40}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 50}
+  - name: lahmacun
+    assumption: "ince hamur + kiymali harc"
+    cooked_g: 900
+    ingredients:
+      - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 500}
+      - {fdc_id: 174036, food: "Beef, ground, 80% lean meat / 20% fat, raw", g: 250}
+      - {fdc_id: 170000, food: "Onions, raw", g: 120}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 150}
+      - {fdc_id: 170427, food: "Peppers, sweet, green, raw", g: 80}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 30}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 30}
+  - name: lokum
+    assumption: "fistikli lokum; seker + nisasta"
+    cooked_g: 1000
+    ingredients:
+      - {fdc_id: 169655, food: "Sugars, granulated", g: 780}
+      - {fdc_id: 169698, food: "Cornstarch", g: 120}
+      - {fdc_id: 170184, food: "Nuts, pistachio nuts, raw", g: 40}
+  - name: manti
+    assumption: "haslanmis kiymali manti + yogurt + tereyagli sos"
+    cooked_g: 1400
+    ingredients:
+      - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 350}
+      - {fdc_id: 171287, food: "Egg, whole, raw, fresh", g: 50}
+      - {fdc_id: 174036, food: "Beef, ground, 80% lean meat / 20% fat, raw", g: 200}
+      - {fdc_id: 170000, food: "Onions, raw", g: 80}
+      - {fdc_id: 171284, food: "Yogurt, plain, whole milk", g: 300}
+      - {fdc_id: 173430, food: "Butter, without salt", g: 40}
+  - name: mucver
+    assumption: "kabak mucveri tavada; emilen yag dahil"
+    cooked_g: 650
+    ingredients:
+      - {fdc_id: 169291, food: "Squash, summer, zucchini, includes skin, raw", g: 500}
+      - {fdc_id: 171287, food: "Egg, whole, raw, fresh", g: 100}
+      - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 80}
+      - {fdc_id: 173420, food: "Cheese, feta", g: 80}
+      - {fdc_id: 172233, food: "Dill weed, fresh", g: 20}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 70}
+  - name: pirinc_pilavi
+    assumption: "tereyagli pirinc pilavi"
+    cooked_g: 750
+    ingredients:
+      - {fdc_id: 168877, food: "Rice, white, long-grain, regular, raw, enriched", g: 250}
+      - {fdc_id: 173430, food: "Butter, without salt", g: 30}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 15}
+  - name: simit
+    assumption: "pekmezli susamli simit"
+    cooked_g: 650
+    ingredients:
+      - {fdc_id: 168936, food: "Wheat flour, white, all-purpose, enriched, unbleached", g: 500}
+      - {fdc_id: 170150, food: "Seeds, sesame seeds, whole, dried", g: 70}
+      - {fdc_id: 168820, food: "Molasses", g: 40}
+      - {fdc_id: 171025, food: "Oil, sunflower, linoleic, (approx. 65%)", g: 20}
+  - name: taze_fasulye
+    assumption: "zeytinyagli taze fasulye"
+    cooked_g: 900
+    ingredients:
+      - {fdc_id: 169961, food: "Beans, snap, green, raw", g: 750}
+      - {fdc_id: 170000, food: "Onions, raw", g: 120}
+      - {fdc_id: 170457, food: "Tomatoes, red, ripe, raw, year round average", g: 200}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 60}
+  - name: yaprak_sarma
+    assumption: "zeytinyagli pirincli ic"
+    cooked_g: 900
+    ingredients:
+      - {fdc_id: 169393, food: "Grape leaves, canned", g: 250}
+      - {fdc_id: 168877, food: "Rice, white, long-grain, regular, raw, enriched", g: 250}
+      - {fdc_id: 170000, food: "Onions, raw", g: 200}
+      - {fdc_id: 171413, food: "Oil, olive, salad or cooking", g: 100}
+      - {fdc_id: 167747, food: "Lemon juice, raw", g: 30}
+      - {fdc_id: 170416, food: "Parsley, fresh", g: 20}
