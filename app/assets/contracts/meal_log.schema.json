@@ -13,6 +13,7 @@
     "grams": {"type": "number", "exclusiveMinimum": 0},
     "label_type": {"enum": ["slider_moved", "slider_untouched", "weighed"], "description": "anchoring önlemleri (2) ve (3)"},
     "class_corrected": {"type": "boolean"},
+    "top1_class_id": {"type": ["integer", "null"], "description": "sınıflandırıcının top-1 tahmini (kullanıcı ne seçerse seçsin); past_corrections bununla sayılır. Fotoğrafsız öğünde yok"},
     "interaction": {"type": "object", "properties": {"taps": {"type": "integer"}, "seconds": {"type": "number"}}},
     "nutrition": {
       "type": "object",

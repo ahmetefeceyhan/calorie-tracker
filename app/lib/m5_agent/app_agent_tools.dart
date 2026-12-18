@@ -153,6 +153,7 @@ class AppAgentTools implements AgentTools {
       // Etiket türü bilinmiyorsa (ör. LLM gramajı doğrudan verdi) en zayıf etiket: M3 onu az ağırlıklandırır.
       labelType: s.labelType ?? LabelType.sliderUntouched,
       classCorrected: top1 != null && cid != top1,
+      top1ClassId: top1,
       interaction: Interaction(taps: s.taps, seconds: _now().difference(s.startedAt).inMilliseconds / 1000),
       // Adla da bulunamayan yemekte besin değeri bilinmiyor; şimdilik 0 yazılıyor (#20: kullanıcıya sorulacak).
       nutrition: per100?.scaledTo(eaten) ?? const Nutrition(kcal: 0, proteinG: 0, carbG: 0, fatG: 0),

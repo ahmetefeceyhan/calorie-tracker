@@ -7,7 +7,7 @@ PolicyContext policyContext(
   ClassifierOutput cls,
   GeometryFeatures geo,
   GramPosterior post, {
-  double pastCorrections = 0,
+  double pastCorrections = PastCorrections.p0,
 }) {
   final p1 = cls.topk.first.prob;
   final p2 = cls.topk.length > 1 ? cls.topk[1].prob : 0.0;
@@ -20,13 +20,24 @@ PolicyContext policyContext(
   );
 }
 
-/// `past_corrections`: kullanıcının bu yemekte ([classId]) sınıflandırıcıyı düzeltme oranı.
-///
-/// Son [window] öğün içinde sınıfı [classId] olarak kaydedilenlerden kaçında `class_corrected` doğru.
-/// Hiç öğün yoksa 0. (Düzeltilen öğünde ilk tahmin günlükte tutulmadığı için oran "sonuç sınıfı"na göre hesaplanır.)
-Future<double> pastCorrections(MealRepository meals, int classId, {int window = 20}) async {
-  final same = (await meals.all()).where((m) => m.classId == classId).toList();
-  final recent = same.length > window ? same.sublist(same.length - window) : same;
-  if (recent.isEmpty) return 0;
-  return recent.where((m) => m.classCorrected ?? false).length / recent.length;
+/// `past_corrections` sabitleri (`ml/configs/m4.yaml` `past_corrections` ile aynı; Python testi doğrular).
+abstract final class PastCorrections {
+  static const window = 20;
+  static const m = 5.0;
+  static const p0 = 0.2;
+
+  /// `(k + m·p0) / (n + m)`: n = top-1 tahmini [classId] olan son [window] öğün, k = bunlardan düzeltilenler.
+  /// `top1_class_id`'si olmayan öğün (fotoğrafsız, eski) sayılmaz. Geçmiş yoksa [p0].
+  /// Python karşılığı: `ml/src/kalori/m4_policy/past_corrections.py`.
+  static double of(Iterable<MealLog> meals, int classId) {
+    final same = meals.where((x) => x.top1ClassId == classId).toList()
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    final recent = same.length > window ? same.sublist(same.length - window) : same;
+    final k = recent.where((x) => x.classCorrected ?? false).length;
+    return (k + m * p0) / (recent.length + m);
+  }
 }
+
+/// [PastCorrections.of], öğün günlüğünden.
+Future<double> pastCorrections(MealRepository meals, int classId) async =>
+    PastCorrections.of(await meals.all(), classId);

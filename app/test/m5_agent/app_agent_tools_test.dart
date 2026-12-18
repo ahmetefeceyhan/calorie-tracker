@@ -137,6 +137,7 @@ void main() {
     expect(user.asked, ['pick:3', 'slider:narrow']); // log_std 0.2 → dar slider
     expect(meal.classId, 7);
     expect(meal.classCorrected, isTrue); // top-1 = 3 idi
+    expect(meal.top1ClassId, 3);
     expect(meal.grams, 300);
     expect(meal.predictedG, 250);
     expect(meal.labelType, LabelType.sliderMoved);
