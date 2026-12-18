@@ -1,1 +1,26 @@
 class_id,name,kcal_100g,protein_g,carb_g,fat_g,fiber_g,source,recipe_assumption
+0,asure,165.9,3.7,35.0,2.3,3.3,USDA FDC SR Legacy 170688;173756;175202;169655;173941;168165;174665;170187,bulgur + nohut + fasulye + kuru meyve + seker + ceviz; bol sulu
+1,baklava,474.6,5.7,54.9,27.2,2.2,USDA FDC SR Legacy 172791;173430;170187;170184;169655,cevizli-fistikli; tereyagli yufka + seker serbeti
+2,biber_dolmasi,130.1,1.9,16.8,6.4,1.6,USDA FDC SR Legacy 170427;168877;170000;170457;171413;170416,zeytinyagli pirincli ic
+3,borek,308.0,8.8,24.4,19.4,0.9,USDA FDC SR Legacy 172791;173420;171265;171287;171025;170416,peynirli tepsi boregi; yufka + beyaz peynir + sut-yumurta-yag harci
+4,cig_kofte,200.7,5.8,34.6,5.9,6.2,USDA FDC SR Legacy 170688;170459;170000;171413;170932;170416,etsiz; bulgur + salca + sogan + yag
+5,enginar,108.1,3.0,10.7,6.9,4.7,USDA FDC SR Legacy 169205;170419;170393;170000;171413;167747,zeytinyagli enginar; bezelye + havuc
+6,et_sote,165.4,17.8,3.4,9.3,0.8,USDA FDC SR Legacy 170810;170000;170427;170457;171025,dana kusbasi + sebze; az sivi yag
+7,gozleme,320.3,9.6,42.9,11.9,1.6,USDA FDC SR Legacy 168936;173420;171025;170416,peynirli; un hamuru + beyaz peynir; sacda az yag
+8,hamsi,304.3,25.2,9.2,18.1,0.9,USDA FDC SR Legacy 174182;169697;171025,misir ununa bulanmis hamsi tava; emilen yag dahil
+9,hunkar_begendi,173.1,7.8,7.9,12.5,2.2,USDA FDC SR Legacy 169228;174370;171265;173430;168936;170845;170457;170000,koz patlican pureli besamel uzerinde kuzu eti
+10,icli_kofte,326.1,11.2,26.2,20.7,4.6,USDA FDC SR Legacy 170688;174036;170000;170187;171025,kizartma; bulgur kabuk + kiymali cevizli ic; emilen yag dahil
+11,ispanak,103.0,3.9,10.4,6.1,2.9,USDA FDC SR Legacy 168462;170000;168877;170459;171025,pirincli ispanak yemegi
+12,izmir_kofte,200.6,8.8,12.2,13.0,1.5,USDA FDC SR Legacy 174036;170026;170457;170000;174928;171287;171025,kofte + patates + domates sosu; patates kizartma yagi dahil
+13,karniyarik,179.5,5.8,7.0,14.7,3.0,USDA FDC SR Legacy 169228;174036;170000;170457;170427;171025,kizarmis patlican + kiymali ic; emilen yag dahil
+14,kebap,272.7,23.4,1.9,18.7,0.9,USDA FDC SR Legacy 172544;170427;170932,Adana kebap; yalnizca et (lavas ve garnitur haric); izgarada akan yag dusulmus pismis kiyma
+15,kisir,160.2,3.9,23.2,6.8,4.1,USDA FDC SR Legacy 170688;170459;171413;170457;170000;170416;167747,bulgur + salca + zeytinyagi + bol yesillik
+16,kuru_fasulye,140.7,7.1,19.1,4.4,4.7,USDA FDC SR Legacy 175202;170000;170459;171025,etsiz; salcali sulu yemek
+17,lahmacun,245.4,8.6,35.1,7.5,1.7,USDA FDC SR Legacy 168936;174036;170000;170457;170427;170416;171413,ince hamur + kiymali harc
+18,lokum,370.0,0.8,90.0,1.8,0.5,USDA FDC SR Legacy 169655;169698;170184,fistikli lokum; seker + nisasta
+19,manti,168.2,6.3,20.6,6.5,0.8,USDA FDC SR Legacy 168936;171287;174036;170000;171284;173430,haslanmis kiymali manti + yogurt + tereyagli sos
+20,mucver,209.0,6.0,12.6,15.3,1.2,USDA FDC SR Legacy 169291;171287;168936;173420;172233;171025,kabak mucveri tavada; emilen yag dahil
+21,pirinc_pilavi,168.0,2.4,26.7,5.5,0.4,USDA FDC SR Legacy 168877;173430;171025,tereyagli pirinc pilavi
+22,simit,386.8,9.9,65.8,9.2,3.3,USDA FDC SR Legacy 168936;170150;168820;171025,pekmezli susamli simit
+23,taze_fasulye,94.1,1.9,7.9,6.9,2.7,USDA FDC SR Legacy 169961;170000;170457;171413,zeytinyagli taze fasulye
+24,yaprak_sarma,179.4,2.7,21.8,9.3,2.8,USDA FDC SR Legacy 169393;168877;170000;171413;167747;170416,zeytinyagli pirincli ic
