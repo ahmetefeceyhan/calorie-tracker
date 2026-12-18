@@ -64,10 +64,12 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 ## Faz 3 — M5: durum makinesi (varsayılan yol)
 
-- [ ] Durum makinesi tüm dallar: düşük güven → top-k; seçim değişti → yeniden tahmin; "hiçbiri"/serbest metin →
+- [x] Durum makinesi tüm dallar: düşük güven → top-k; seçim değişti → yeniden tahmin; "hiçbiri"/serbest metin →
       `lookupNutrition(name:)`; tabak yok → `ask_plate`; quick log / auto accept; kullanıcı iptali
   → her dal için ayrı test (`test/m5_agent/`), çağrı sırası doğrulanıyor
-- [ ] Ödül hesabı ve `QuestionPolicy.reward` çağrısı (taps, saniye, hata, sınıf düzeltmesi) — formül C'den
+- [x] Ödül hesabı ve `QuestionPolicy.reward` çağrısı (taps, saniye, hata, sınıf düzeltmesi) — formül C'den
+  → #20: `policyReward` = `bandit.py` `reward()` + `m4.yaml` ağırlıkları (iki dilde aynı sayı testi); C formülü
+    değiştirirse ikisi birlikte güncellenir
 - [ ] MVP: fotoğraf → top-k → slider → günlük, LLM **olmadan**, iki platformda
   → `docs/YOL_PLANI.md` MVP kriterleri 1–4
 

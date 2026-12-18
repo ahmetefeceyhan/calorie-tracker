@@ -79,6 +79,14 @@ class FixedPolicy implements QuestionPolicy {
   void restore(Map<String, Object?> state) {}
 }
 
+/// Kararı kural politikasıyla verir, ödülleri kaydeder.
+class RecordingPolicy extends FixedPolicy {
+  final rewards = <(PolicyAction, double, double)>[];
+  RecordingPolicy() : super(PolicyAction.showTopk);
+  @override
+  void reward(PolicyAction action, PolicyContext ctx, double r) => rewards.add((action, ctx.top1Prob, r));
+}
+
 void main() {
   late CountingClassifier classifier;
   late CountingGeometry geometry;
@@ -122,7 +130,7 @@ void main() {
     final id = await StateMachineAgent(tools, tools.services.policy).run(photo);
     final meal = (await meals.byId(id!))!;
 
-    expect(user.asked, ['pick:3', 'slider:wide']);
+    expect(user.asked, ['pick:3', 'slider:narrow']); // log_std 0.2 → dar slider
     expect(meal.classId, 7);
     expect(meal.classCorrected, isTrue); // top-1 = 3 idi
     expect(meal.grams, 300);
@@ -183,6 +191,32 @@ void main() {
     expect(meal.grams, 225);
     expect(meal.nutrition.kcal, closeTo(337.5, 1e-9));
     expect(portion.toJson()['n_labels'], 1);
+  });
+
+  test('M4 ödülü: karar eylemi, karar bağlamı ve etkileşimden hesaplanan ödül', () async {
+    final policy = RecordingPolicy();
+    makeTools(policy);
+    user
+      ..pick = (classId: 7, freeText: null)
+      ..slider = const SliderResult(300, LabelType.sliderMoved);
+    final photo = tools.registerPhoto('/tmp/g.jpg');
+    await tools.classifyImage(photo);
+    clock = clock.add(const Duration(seconds: 4));
+    await StateMachineAgent(tools, policy, onDecision: tools.recordDecision).run(photo);
+
+    // 2 dokunuş, 4 sn, |log(300/250)|, sınıf düzeltildi.
+    final expected = policyReward(taps: 2, seconds: 4, logErr: logError(300, 250), classCorrected: true);
+    expect(policy.rewards, [(PolicyAction.showTopk, 0.62, expected)]);
+    expect(expected, closeTo(-(0.1 + 0.04 + 0.1823215567939546 + 1), 1e-12));
+  });
+
+  test('LLM yolunda (karar yok) ödül verilmez', () async {
+    final policy = RecordingPolicy();
+    makeTools(policy);
+    final photo = tools.registerPhoto('/tmp/h.jpg');
+    await tools.estimateGrams(photo, 3);
+    await tools.updatePersonalModel(await tools.logMeal(grams: 200));
+    expect(policy.rewards, isEmpty);
   });
 
   test('kullanıcı top-k\'yı iptal ederse öğün yazılmaz, M3 güncellenmez', () async {
