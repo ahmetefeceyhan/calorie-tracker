@@ -1,15 +1,66 @@
+import sys
+from pathlib import Path
+
 import cv2
 import numpy as np
+import pytest
 
 from kalori.contracts import validate
-from kalori.m2_geometry.features import extract
+from kalori.m2_geometry.features import extract, main
+
+sys.path.insert(0, str(Path(__file__).parent))
+from m2_scenes import scene  # noqa: E402
 
 
-def test_synthetic_plate():
+def test_synthetic_plate_simple():
     img = np.full((480, 640, 3), 60, np.uint8)
     cv2.ellipse(img, (320, 240), (200, 140), 0, 0, 360, (235, 235, 235), -1)  # eğik tabak
     cv2.ellipse(img, (320, 240), (80, 56), 0, 0, 360, (30, 90, 200), -1)  # yemek
     f = validate("geometry_features", extract(img))
     assert f["plate_found"]
     assert 40 < f["tilt_deg"] < 50  # acos(140/200) ≈ 45.6°
-    assert -2.4 < f["log_area_ratio"] < -1.2  # gerçek oran (80/200)^2 → log ≈ -1.83
+    assert abs(f["log_area_ratio"] - np.log((80 * 56) / (200 * 140))) < 0.1
+
+
+@pytest.mark.parametrize(
+    "tilt,frac,color",
+    [
+        (20, 0.3, (40, 110, 190)),
+        (45, 0.2, (60, 160, 90)),
+        (60, 0.45, (30, 60, 140)),
+        (40, 0.25, (180, 190, 200)),  # tabağa yakın renkte (soluk) yemek
+        (30, 0.08, (30, 90, 170)),  # küçük porsiyon
+    ],
+)
+def test_realistic_plate(tilt, frac, color):
+    """Dokulu masa, gölge, ışık gradyanı, düzensiz ve dokulu yemek (tests/m2_scenes.py)."""
+    img, gt = scene("plate", tilt, frac, seed=tilt, food_color=color)
+    f = validate("geometry_features", extract(img))
+    assert f["plate_found"] and f["container"] == "plate"
+    assert abs(f["tilt_deg"] - tilt) < 4
+    assert abs(f["log_area_ratio"] - gt["log_area_ratio"]) < 0.1  # ~%10 alan hatası
+
+
+def test_bowl_detected():
+    img, _ = scene("bowl", 35, 0.35, seed=35)
+    assert extract(img)["container"] == "bowl"
+
+
+def test_no_plate_does_not_fail():
+    img, gt = scene("none", 0, 0.3, seed=0)
+    f, dbg = extract(img, return_debug=True)
+    validate("geometry_features", f)
+    assert not f["plate_found"] and f["log_area_ratio"] is None and f["container"] == "none"
+    assert abs(dbg["food_rel_size"] / (gt["food_area"] / img.shape[0] / img.shape[1]) - 1) < 0.2
+
+
+def test_monotonic_in_portion():
+    vals = [extract(scene("plate", 35, fr, seed=3)[0])["log_area_ratio"] for fr in (0.1, 0.2, 0.35, 0.5)]
+    assert all(a < b for a, b in zip(vals, vals[1:], strict=False))
+
+
+def test_cli_writes_debug_images(tmp_path):
+    img, _ = scene("plate", 30, 0.3, seed=1, size=(480, 640))
+    cv2.imwrite(str(tmp_path / "a.jpg"), img)
+    main([str(tmp_path / "a.jpg"), "--out", str(tmp_path / "out")])
+    assert (tmp_path / "out" / "a_m2.jpg").exists() and (tmp_path / "out" / "summary.json").exists()
