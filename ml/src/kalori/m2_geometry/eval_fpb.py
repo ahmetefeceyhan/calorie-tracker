@@ -109,6 +109,17 @@ def evaluate(df: pd.DataFrame, workers: int = 1, min_per_class: int = 10, progre
         "n_classes_used": 0,
         "min_per_class": min_per_class,
     }
+    # Alt gruplar: uygulamanın kullanımına en yakın olanlar (tek yemek, tabak bulunmuş)
+    n_comp = d.groupby("image")["image"].transform("size")
+    s["subsets"] = {}
+    for name, sub in {"tek_bilesen": d[n_comp == 1], "tabak_bulunan": d[d["plate_found"].astype(bool)]}.items():
+        wc = _within_class(sub, min_per_class)
+        s["subsets"][name] = {
+            "n_components": int(len(sub)),
+            "n_classes_used": int(len(wc)),
+            "spearman_all": {f: spearman(sub[f].to_numpy(), sub["log_g"].to_numpy()) for f in FEATS},
+            "spearman_within_class_median": {f: float(wc[f].median()) for f in FEATS} if len(wc) else {},
+        }
     pc = []
     for c, g in d.groupby("class_name"):
         if len(g) < min_per_class:
@@ -128,6 +139,15 @@ def evaluate(df: pd.DataFrame, workers: int = 1, min_per_class: int = 10, progre
     return {"summary": s, "components": d, "per_class": pc.sort_values("ours")}
 
 
+def _within_class(d: pd.DataFrame, min_per_class: int) -> pd.DataFrame:
+    rows = [
+        {f: spearman(g[f].to_numpy(), g["log_g"].to_numpy()) for f in FEATS}
+        for _, g in d.groupby("class_name")
+        if len(g) >= min_per_class
+    ]
+    return pd.DataFrame(rows, columns=FEATS)
+
+
 def to_markdown(s: dict) -> str:
     md = [
         f"Görüntü: {s['n_images']}, bileşen: {s['n_components']}, tabak bulma: %{100 * s['plate_found_rate']:.1f}, "
@@ -139,6 +159,17 @@ def to_markdown(s: dict) -> str:
     wc = s["spearman_within_class_median"]
     for f in FEATS:
         md.append(f"| {f} | {s['spearman_all'][f]:.3f} | {wc.get(f, float('nan')):.3f} |")
+    for name, sub in s.get("subsets", {}).items():
+        md += [
+            "",
+            f"**{name}** ({sub['n_components']} bileşen, {sub['n_classes_used']} sınıf)",
+            "",
+            "| özellik | Spearman (tümü) | Spearman (sınıf içi medyan) |",
+            "|---|---|---|",
+        ]
+        swc = sub["spearman_within_class_median"]
+        for f in FEATS:
+            md.append(f"| {f} | {sub['spearman_all'][f]:.3f} | {swc.get(f, float('nan')):.3f} |")
     return "\n".join(md) + "\n"
 
 

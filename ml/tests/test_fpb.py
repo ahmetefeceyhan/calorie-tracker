@@ -69,6 +69,7 @@ def test_evaluate_ranks_portions(tmp_path):
     assert s["n_images"] == 11 and s["plate_found_rate"] > 0.9
     assert s["n_classes_used"] == 2
     assert s["spearman_within_class_median"]["ours"] > 0.8  # sentetik: alan ↔ gram neredeyse monoton
+    assert s["subsets"]["tek_bilesen"]["n_components"] == 10  # multi.jpg'nin 2 bileşeni hariç
 
 
 def test_cli_writes_outputs(tmp_path):
