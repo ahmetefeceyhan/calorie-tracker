@@ -43,23 +43,33 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   Embedding'ler B'nin M1 modeliyle çıkarılır (`ml/src/kalori/m1_recognition`). B'nin son modeli gelene kadar
   hazır SigLIP2-base embedding'leri kullanılır, son model gelince PCA ve öncül yeniden fit edilir.
   Boyut `ml/configs/m3.yaml: pca_dim`. Çıktı: `app/assets/models/m3_pca.json` (ortalama + bileşenler).
-- Öneri (C onaylar ya da değiştirir; kesin tanım buraya yazılır):
-  `x = [plate_found, plate_found ? log(yemek alanı cm²) − ref : 0, container == bowl, embedding_pca(pca_dim)]`,
-  yemek alanı cm² = `exp(log_area_ratio) · π · (plate_diameter_cm / 2)²`.
+- **Kesin tanım** (11 boyut, `pca_dim = 8`):
+  `x = [plate_found, plate_found ? log(A) − ref : 0, container == bowl, embedding_pca[0..7]]`
+  - `log(A) = log_area_ratio + 2·log(plate_diameter_cm) + log(π/4)` (A = yemek alanı, cm²).
+  - `ref`: tek global sabit, öncülün fit edildiği tüm eğitim verisinin ortalama `log(A)` değeri; `m3_priors.json`'da durur.
+  - Sınıf farkları `x`'te değil, sınıf başına sabit terimde (`μ_c`) kalır.
 - Python'da `x`'i üreten tek bir fonksiyon olur; Dart portu aynı sayıları üretir (golden test, `contracts/examples/`).
 
 ### `past_corrections` (M4 bağlamı, hesaplayan A)
 - `QuestionPolicy.decide/reward` artık `PolicyContext` alır (`policy_decision.context` ile alan alan aynı).
   M5 kurar: `app/lib/m5_agent/policy_context.dart`.
 - `margin12 = p(top-1) − p(top-2)` (tek aday varsa p(top-1)).
-- `past_corrections` = bu kullanıcının, sınıfı top-1 tahminle aynı olarak kaydedilen son 20 öğününde sınıfı
-  düzelttiği öğünlerin oranı; öğün yoksa 0. Simülatör (C) aynı tanımı kullanır.
+- `past_corrections = (k + m·p0) / (n + m)`
+  - `n`: kullanıcının **top-1 tahmini bu sınıf olan** son 20 öğünü (20'den azsa hepsi).
+  - `k`: bu öğünlerden sınıfın düzeltildiği öğün sayısı.
+  - `m = 5`, `p0 = 0.2` (tek bir config değerinde durur). Geçmiş yoksa sonuç `p0`.
+  - Simülatör (C) birebir aynı tanımı kullanır.
+- **A için açık iş:** `app/lib/m5_agent/policy_context.dart` şu an yumuşatmasız oran döndürüyor (boşsa 0) ve "sonuç
+  sınıfına" göre sayıyor. `meal_log` top-1 sınıfını tutmadığı için bu tanıma geçmek ayrıca o bilginin saklanmasını
+  gerektiriyor (sözleşme/veritabanı değişikliği).
 
 ### Kalıcılık (`toJson` / `restore`)
 - `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,
   sayaçlar). Genel öncül ve PCA asset'ten yüklenir, JSON'a girmez.
 - JSON'da `type` ve `version` anahtarları zorunlu. `restore(state)` tanımadığı `type`/`version` gelirse hata
   fırlatmaz, durumu sıfırlar (kişisel model kaybolur, uygulama çalışır).
+- M3'te `version`, `m3_priors.json` ve `m3_pca.json`'ın `version` alanlarını da içerir: PCA ya da öncül yeniden fit
+  edilince eski `θ` yanlış uzayda kullanılmaz, model sıfırdan başlar.
 - A: her `update_personal_model`'den sonra `toJson` → SQLite (`m3_state`, `m4_state`); açılışta `restore` (#19).
 
 ### Adla besin arama
