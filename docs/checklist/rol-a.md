@@ -49,24 +49,27 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 - [x] Kamera ekranı (`image_picker`): çek / galeriden seç, fotoğrafı uygulama klasörüne kaydet (#10)
 - [x] Sonuç ekranı: top-k çipleri, "Hiçbiri" → serbest metin (#10; serbest metnin ajandaki yolu #20'de)
-- [ ] Slider ekranı (#10'da temel sürümü var: dar/geniş aralık, moved/untouched): varsayılan = `mean_g`, sınırlar = `[lo90_g, hi90_g]`, `slider_start` (anchoring önlemi 1)
+- [x] Slider ekranı (#10'da temel sürümü var: dar/geniş aralık, moved/untouched): varsayılan = `mean_g`, sınırlar = `[lo90_g, hi90_g]`, `slider_start` (anchoring önlemi 1)
   → dokunulmadıysa `label_type = slider_untouched`, oynandıysa `slider_moved`, "tarttım" → `weighed`
-- [ ] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
+- [x] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
   → MVP kriteri 3: toplamlar elle hesapla aynı (test)
 - [ ] Ayarlar: tabak çapı, LLM aç/kapa, dışa/içe aktar, verileri sil
-- [ ] SQLite şeması (`sqflite`): `meals`, `m3_state`, `m4_state`, `knn` + sürüm/migration
+  → #19: yedekle / geri yükle / verileri sil hazır; tabak çapı ve LLM aç/kapa kaldı
+- [x] SQLite şeması (`sqflite`): `meals` + `model_state` (M3/M4 durumu; k-NN M3'ün durumunun içinde) + sürüm/migration (#19)
   → `sqflite_common_ffi` ile birim testleri; uygulama kapanıp açılınca M3/M4 durumu korunuyor
-- [ ] JSON dışa/içe aktarma (`meal_log.schema.json`)
+- [x] JSON dışa/içe aktarma (`meal_log.schema.json`) (#19)
   → dışa aktar → sil → içe aktar = aynı veri (round-trip testi)
 - [ ] Model indirme ekranı: ilk açılışta indir, ilerleme, SHA-256 doğrulama, yeniden deneme; LLM'siz mod
   → bozuk dosya reddediliyor; LLM modeli inmeden uygulama durum makinesiyle tam çalışıyor
 
 ## Faz 3 — M5: durum makinesi (varsayılan yol)
 
-- [ ] Durum makinesi tüm dallar: düşük güven → top-k; seçim değişti → yeniden tahmin; "hiçbiri"/serbest metin →
+- [x] Durum makinesi tüm dallar: düşük güven → top-k; seçim değişti → yeniden tahmin; "hiçbiri"/serbest metin →
       `lookupNutrition(name:)`; tabak yok → `ask_plate`; quick log / auto accept; kullanıcı iptali
   → her dal için ayrı test (`test/m5_agent/`), çağrı sırası doğrulanıyor
-- [ ] Ödül hesabı ve `QuestionPolicy.reward` çağrısı (taps, saniye, hata, sınıf düzeltmesi) — formül C'den
+- [x] Ödül hesabı ve `QuestionPolicy.reward` çağrısı (taps, saniye, hata, sınıf düzeltmesi) — formül C'den
+  → #20: `policyReward` = `bandit.py` `reward()` + `m4.yaml` ağırlıkları (iki dilde aynı sayı testi); C formülü
+    değiştirirse ikisi birlikte güncellenir
 - [ ] MVP: fotoğraf → top-k → slider → günlük, LLM **olmadan**, iki platformda
   → `docs/YOL_PLANI.md` MVP kriterleri 1–4
 

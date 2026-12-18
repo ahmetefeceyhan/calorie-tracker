@@ -4,6 +4,7 @@ import 'package:kalori_ajan/core/fakes.dart';
 import 'package:kalori_ajan/core/ports.dart';
 import 'package:kalori_ajan/core/services.dart';
 import 'package:kalori_ajan/data/meal_repository.dart';
+import 'package:kalori_ajan/data/model_state_store.dart';
 import 'package:kalori_ajan/m4_policy/bandit.dart';
 import 'package:kalori_ajan/m5_agent/app_agent_tools.dart';
 import 'package:kalori_ajan/m5_agent/state_machine.dart';
@@ -78,11 +79,20 @@ class FixedPolicy implements QuestionPolicy {
   void restore(Map<String, Object?> state) {}
 }
 
+/// Kararı kural politikasıyla verir, ödülleri kaydeder.
+class RecordingPolicy extends FixedPolicy {
+  final rewards = <(PolicyAction, double, double)>[];
+  RecordingPolicy() : super(PolicyAction.showTopk);
+  @override
+  void reward(PolicyAction action, PolicyContext ctx, double r) => rewards.add((action, ctx.top1Prob, r));
+}
+
 void main() {
   late CountingClassifier classifier;
   late CountingGeometry geometry;
   late FakePortionModel portion;
   late InMemoryMealRepository meals;
+  late InMemoryModelStateStore states;
   late ScriptedUser user;
   late AppAgentTools tools;
   var clock = DateTime.utc(2026, 12, 17, 12);
@@ -94,6 +104,7 @@ void main() {
     policy: policy,
     nutrition: const FakeNutritionTable(), // 100 g = 150 kcal, 6 P, 18 K, 5 Y
     meals: meals,
+    states: states,
   );
 
   setUp(() {
@@ -101,6 +112,7 @@ void main() {
     geometry = CountingGeometry();
     portion = FakePortionModel();
     meals = InMemoryMealRepository();
+    states = InMemoryModelStateStore();
     user = ScriptedUser();
     clock = DateTime.utc(2026, 12, 17, 12);
   });
@@ -118,7 +130,7 @@ void main() {
     final id = await StateMachineAgent(tools, tools.services.policy).run(photo);
     final meal = (await meals.byId(id!))!;
 
-    expect(user.asked, ['pick:3', 'slider:wide']);
+    expect(user.asked, ['pick:3', 'slider:narrow']); // log_std 0.2 → dar slider
     expect(meal.classId, 7);
     expect(meal.classCorrected, isTrue); // top-1 = 3 idi
     expect(meal.grams, 300);
@@ -129,6 +141,7 @@ void main() {
     expect(meal.photoPath, '/tmp/yemek.jpg');
     expect(meal.interaction!.taps, 2);
     expect(portion.toJson()['n_labels'], 1);
+    expect((await states.load('m3'))!['n_labels'], 1, reason: 'M3 durumu güncellemeden sonra kaydedilir');
     expect(classifier.calls, 1, reason: 'aynı fotoğraf için model bir kez çalışmalı');
     expect(MealLog.fromJson(meal.toJson()).toJson(), meal.toJson(), reason: 'kayıt şemaya uygun olmalı');
   });
@@ -167,6 +180,43 @@ void main() {
 
     expect(meal.grams, 100);
     expect(meal.nutrition.kcal, closeTo(150, 1e-9));
+  });
+
+  test('slider ekranında seçilen yenilen oran günlüğe, tabaktaki gram M3\'e gider', () async {
+    makeTools(const FixedPolicy(PolicyAction.sliderNarrow));
+    user.slider = const SliderResult(300, LabelType.sliderMoved, eatenFraction: 0.75);
+    final id = await StateMachineAgent(tools, tools.services.policy).run(tools.registerPhoto('/tmp/f.jpg'));
+    final meal = (await meals.byId(id!))!;
+
+    expect(meal.grams, 225);
+    expect(meal.nutrition.kcal, closeTo(337.5, 1e-9));
+    expect(portion.toJson()['n_labels'], 1);
+  });
+
+  test('M4 ödülü: karar eylemi, karar bağlamı ve etkileşimden hesaplanan ödül', () async {
+    final policy = RecordingPolicy();
+    makeTools(policy);
+    user
+      ..pick = (classId: 7, freeText: null)
+      ..slider = const SliderResult(300, LabelType.sliderMoved);
+    final photo = tools.registerPhoto('/tmp/g.jpg');
+    await tools.classifyImage(photo);
+    clock = clock.add(const Duration(seconds: 4));
+    await StateMachineAgent(tools, policy, onDecision: tools.recordDecision).run(photo);
+
+    // 2 dokunuş, 4 sn, |log(300/250)|, sınıf düzeltildi.
+    final expected = policyReward(taps: 2, seconds: 4, logErr: logError(300, 250), classCorrected: true);
+    expect(policy.rewards, [(PolicyAction.showTopk, 0.62, expected)]);
+    expect(expected, closeTo(-(0.1 + 0.04 + 0.1823215567939546 + 1), 1e-12));
+  });
+
+  test('LLM yolunda (karar yok) ödül verilmez', () async {
+    final policy = RecordingPolicy();
+    makeTools(policy);
+    final photo = tools.registerPhoto('/tmp/h.jpg');
+    await tools.estimateGrams(photo, 3);
+    await tools.updatePersonalModel(await tools.logMeal(grams: 200));
+    expect(policy.rewards, isEmpty);
   });
 
   test('kullanıcı top-k\'yı iptal ederse öğün yazılmaz, M3 güncellenmez', () async {

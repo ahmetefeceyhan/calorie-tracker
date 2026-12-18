@@ -1,12 +1,137 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
-// TODO (Rol A): settings ekranı.
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
+import '../../core/contracts.dart';
+import '../../core/services.dart';
+import '../../data/export.dart';
+import '../backup_io.dart';
+
+/// Ayarlar: yedekle, yedekten geri yükle, verileri sil.
+///
+/// TODO(#18 sonrası): tabak çapı, LLM aç/kapa.
+class SettingsScreen extends StatefulWidget {
+  final AppServices services;
+  final BackupIO io;
+  final DateTime Function() now;
+
+  const SettingsScreen({
+    super.key,
+    required this.services,
+    this.io = const PlatformBackupIO(),
+    this.now = DateTime.now,
+  });
+
+  static const exportKey = Key('settings-export');
+  static const importKey = Key('settings-import');
+  static const deleteKey = Key('settings-delete');
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  late final _data = DataExport(widget.services.meals, widget.services.states, now: widget.now);
+  bool _busy = false;
+
+  Future<void> _run(Future<String?> Function() action) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final msg = await action();
+      if (msg != null) _show(messenger, msg);
+    } on FormatException catch (e) {
+      _show(messenger, 'Yedek okunamadı: ${e.message}');
+    } on Exception catch (e) {
+      _show(messenger, 'Bir sorun oldu: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // Yeni mesaj eskisinin bitmesini beklemesin.
+  static void _show(ScaffoldMessengerState m, String text) => m
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<String?> _export() async {
+    final data = await _data.export();
+    final d = widget.now();
+    final name = 'kalori-yedek-${localMinute(d).substring(0, 10)}.json';
+    await widget.io.share(name, const JsonEncoder.withIndent(' ').convert(data));
+    return null;
+  }
+
+  Future<String?> _import() async {
+    final text = await widget.io.pickJson();
+    if (text == null) return null;
+    final Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      throw const FormatException('JSON değil');
+    }
+    if (json is! Map<String, dynamic>) throw const FormatException('JSON nesnesi değil');
+    final res = await _data.import(json);
+    await widget.services.restoreModels();
+    return '${res.meals} öğün geri yüklendi';
+  }
+
+  /// Onay diyaloğu, ilerleme çubuğu başlamadan sorulur.
+  Future<void> _confirmDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Bütün veriler silinsin mi?'),
+        content: const Text('Öğün günlüğü ve kişisel model silinir. Geri alınamaz; önce yedek almanız önerilir.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sil')),
+        ],
+      ),
+    );
+    if (ok == true) await _run(_delete);
+  }
+
+  Future<String?> _delete() async {
+    await _data.deleteAll();
+    // Canlı modeller de sıfırlansın: tanınmayan durum = sıfırdan başla (ports.dart → restore).
+    widget.services.portion.restore(const {});
+    widget.services.policy.restore(const {});
+    return 'Veriler silindi';
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('settings')),
-    body: const Center(child: Text('TODO')),
+    appBar: AppBar(title: const Text('Ayarlar')),
+    body: AbsorbPointer(
+      absorbing: _busy,
+      child: ListView(
+        children: [
+          if (_busy) const LinearProgressIndicator(),
+          const ListTile(title: Text('Veriler'), subtitle: Text('Hiçbir veri cihazdan siz paylaşmadan çıkmaz.')),
+          ListTile(
+            key: SettingsScreen.exportKey,
+            leading: const Icon(Icons.upload_file),
+            title: const Text('Yedekle'),
+            subtitle: const Text('Öğünler ve kişisel model tek bir JSON dosyasına'),
+            onTap: () => _run(_export),
+          ),
+          ListTile(
+            key: SettingsScreen.importKey,
+            leading: const Icon(Icons.download),
+            title: const Text('Yedekten geri yükle'),
+            subtitle: const Text('Aynı kimlikli öğünlerin üzerine yazılır'),
+            onTap: () => _run(_import),
+          ),
+          ListTile(
+            key: SettingsScreen.deleteKey,
+            leading: const Icon(Icons.delete_forever),
+            title: const Text('Bütün verileri sil'),
+            onTap: _confirmDelete,
+          ),
+        ],
+      ),
+    ),
   );
 }
