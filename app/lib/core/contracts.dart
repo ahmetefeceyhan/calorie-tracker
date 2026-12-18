@@ -396,6 +396,10 @@ class MealLog {
   final double grams;
   final LabelType labelType;
   final bool? classCorrected;
+
+  /// Sınıflandırıcının top-1 tahmini (kullanıcı başka sınıf ya da "hiçbiri" seçse de). `past_corrections` bununla
+  /// sayılır. Fotoğrafsız (LLM ile yazılmış ya da eski) öğünde null.
+  final int? top1ClassId;
   final Interaction? interaction;
   final Nutrition nutrition;
   final String? photoPath;
@@ -410,6 +414,7 @@ class MealLog {
     this.freeTextName,
     this.predictedG,
     this.classCorrected,
+    this.top1ClassId,
     this.interaction,
     this.photoPath,
   });
@@ -425,6 +430,7 @@ class MealLog {
       grams: _d(j['grams']),
       labelType: LabelType.fromWire(j['label_type']),
       classCorrected: j['class_corrected'] as bool?,
+      top1ClassId: j['top1_class_id'] as int?,
       interaction: j['interaction'] == null ? null : Interaction.fromJson(_obj(j['interaction'])),
       nutrition: Nutrition.fromJson(_obj(j['nutrition'])),
       photoPath: j['photo_path'] as String?,
@@ -441,6 +447,7 @@ class MealLog {
     'grams': grams,
     'label_type': labelType.wire,
     if (classCorrected != null) 'class_corrected': classCorrected,
+    if (top1ClassId != null) 'top1_class_id': top1ClassId,
     if (interaction != null) 'interaction': interaction!.toJson(),
     'nutrition': nutrition.toJson(),
     if (photoPath != null) 'photo_path': photoPath,

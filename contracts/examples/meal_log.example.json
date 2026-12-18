@@ -7,6 +7,7 @@
   "grams": 270.0,
   "label_type": "slider_moved",
   "class_corrected": false,
+  "top1_class_id": 3,
   "interaction": {
     "taps": 3,
     "seconds": 6.4

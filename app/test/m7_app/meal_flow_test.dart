@@ -115,6 +115,7 @@ void main() {
     expect(meal.nutrition.kcal, closeTo(180, 1e-9));
     expect(meal.classCorrected, isTrue);
     expect(meal.predictedG, isNull);
+    expect(meal.top1ClassId, 3, reason: 'hiçbiri seçilse de top-1 tahmini past_corrections için saklanır');
     expect(find.text('mercimek köftesi · 150 g · 180 kcal kaydedildi'), findsOneWidget);
   });
 

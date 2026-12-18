@@ -9,13 +9,14 @@ ClassifierOutput _cls(List<TopK> topk) =>
 const _post = GramPosterior(classId: 3, meanG: 250, lo90G: 180, hi90G: 340, logMean: 5.5, logStd: 0.2, nUserLabels: 0);
 const _geo = GeometryFeatures(plateFound: false, container: ContainerType.none);
 
-MealLog _meal(int i, int classId, {bool corrected = false}) => MealLog(
+MealLog _meal(int i, {int? top1, bool corrected = false}) => MealLog(
   id: 'm$i',
   timestamp: DateTime(2026, 12, 1).add(Duration(hours: i)),
-  classId: classId,
+  classId: 3,
   grams: 100,
   labelType: LabelType.sliderMoved,
   classCorrected: corrected,
+  top1ClassId: top1,
   nutrition: const Nutrition(kcal: 0, proteinG: 0, carbG: 0, fatG: 0),
 );
 
@@ -30,15 +31,26 @@ void main() {
     expect(policyContext(_cls(const [TopK(3, 0.9)]), _geo, _post).margin12, 0.9);
   });
 
-  test('pastCorrections: bu sınıftaki son öğünlerde düzeltme oranı', () async {
-    final meals = InMemoryMealRepository();
-    expect(await pastCorrections(meals, 3), 0);
-    await meals.save(_meal(0, 3, corrected: true));
-    await meals.save(_meal(1, 3));
-    await meals.save(_meal(2, 7, corrected: true)); // başka sınıf sayılmaz
-    expect(await pastCorrections(meals, 3), 0.5);
-    // Pencere: yalnızca son 2 öğün.
-    await meals.save(_meal(3, 3));
-    expect(await pastCorrections(meals, 3, window: 2), 0);
+  // Aynı senaryolar ml/tests/test_m5_reward_parity.py'de Python past_corrections() ile.
+  group('pastCorrections = (k + 5·0.2) / (n + 5)', () {
+    test('geçmiş yoksa p0', () async {
+      expect(await pastCorrections(InMemoryMealRepository(), 3), 0.2);
+    });
+
+    test('top-1 tahmine göre sayılır; top-1 bilinmeyen öğün sayılmaz', () async {
+      final meals = InMemoryMealRepository();
+      await meals.save(_meal(0, top1: 3, corrected: true));
+      await meals.save(_meal(1, top1: 3));
+      await meals.save(_meal(2, top1: 7, corrected: true)); // top-1 başka sınıf (sonuç 3 olsa da)
+      await meals.save(_meal(3, top1: 3, corrected: true));
+      await meals.save(_meal(4, corrected: true)); // fotoğrafsız
+      expect(await pastCorrections(meals, 3), closeTo(0.375, 1e-12)); // (2 + 1) / (3 + 5)
+      expect(await pastCorrections(meals, 7), closeTo(2 / 6, 1e-12)); // (1 + 1) / (1 + 5)
+    });
+
+    test('yalnızca son 20 öğün', () {
+      final meals = [for (var i = 0; i < 25; i++) _meal(i, top1: 3, corrected: i < 5)];
+      expect(PastCorrections.of(meals.reversed, 3), closeTo(0.04, 1e-12)); // (0 + 1) / (20 + 5); sıra önemsiz
+    });
   });
 }

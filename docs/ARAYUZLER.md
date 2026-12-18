@@ -59,9 +59,10 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   - `k`: bu öğünlerden sınıfın düzeltildiği öğün sayısı.
   - `m = 5`, `p0 = 0.2` (tek bir config değerinde durur). Geçmiş yoksa sonuç `p0`.
   - Simülatör (C) birebir aynı tanımı kullanır.
-- **A için açık iş:** `app/lib/m5_agent/policy_context.dart` şu an yumuşatmasız oran döndürüyor (boşsa 0) ve "sonuç
-  sınıfına" göre sayıyor. `meal_log` top-1 sınıfını tutmadığı için bu tanıma geçmek ayrıca o bilginin saklanmasını
-  gerektiriyor (sözleşme/veritabanı değişikliği).
+- Uygulama: `meal_log.top1_class_id` (isteğe bağlı) sınıflandırıcının top-1 tahminini tutar. Dart
+  `PastCorrections.of` (`app/lib/m5_agent/policy_context.dart`), Python `kalori.m4_policy.past_corrections`;
+  değerler `ml/configs/m4.yaml: past_corrections`. İki dil aynı senaryolarla test ediliyor.
+  `top1_class_id`'si olmayan öğün (fotoğrafsız ya da eski) sayılmaz.
 
 ### Kalıcılık (`toJson` / `restore`)
 - `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,

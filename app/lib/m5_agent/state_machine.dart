@@ -40,7 +40,7 @@ class StateMachineAgent {
   static const maxGramAttempts = 3;
 
   StateMachineAgent(this.tools, this.policy, {Future<double> Function(int classId)? corrections, this.onDecision})
-    : corrections = corrections ?? ((_) async => 0);
+    : corrections = corrections ?? ((_) async => PastCorrections.p0);
 
   /// Sınıf belli olduktan sonra gramaj nasıl sorulacak (kural politikasının gramaj kısmı).
   static PolicyAction gramStep(GeometryFeatures geo, GramPosterior post) {

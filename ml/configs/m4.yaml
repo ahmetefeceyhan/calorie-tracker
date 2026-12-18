@@ -3,3 +3,5 @@ v: 0.5                 # Thompson örnekleme ölçeği
 warmup_meals: 10       # bu kadar öğün kural politikası, sonra bandit
 reward: {w_taps: 0.05, w_seconds: 0.01, w_log_err: 1.0, w_class_corr: 1.0}
 rules: {auto_accept_conf: 0.85, quick_log_log_std: 0.10, wide_log_std: 0.35}
+# past_corrections = (k + m·p0) / (n + m); n = top-1 tahmini bu sınıf olan son `window` öğün (docs/ARAYUZLER.md)
+past_corrections: {window: 20, m: 5, p0: 0.2}
