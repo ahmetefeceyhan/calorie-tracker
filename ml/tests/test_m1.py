@@ -128,3 +128,19 @@ def test_metrics():
     acc = topk_acc(p, y, ks=(1, 2))
     assert acc["top1"] == pytest.approx(1 / 3) and acc["top2"] == pytest.approx(1.0)
     assert 0 <= ece(p, y) <= 1
+
+
+def test_leakage_check_finds_planted_duplicates(sandbox):
+    """Test bölümüne train'den kopyalanmış 3 görüntü konur; kontrol bunları bulmalı."""
+    import shutil
+
+    from kalori.m1_recognition import check_leakage, train
+
+    src = sorted((sandbox / "data" / "train" / "yemek_00").glob("*.jpg"))[:3]
+    for i, p in enumerate(src):
+        shutil.copy(p, sandbox / "data" / "test" / "yemek_00" / f"dup{i}.jpg")
+    train.main(["probe", "--data", str(sandbox / "data"), "--model", "random-tiny", "--workers", "0", "--bs", "16"])
+    res = check_leakage.main([])
+    assert res["test"]["exact_pixel_dup"] >= 3 and res["test"]["any_suspect"] >= 3
+    assert res["test"]["n_clean"] <= res["n"]["test"] - 3
+    assert (train.OUT / "leakage_pairs.jpg").exists()
