@@ -1,6 +1,6 @@
 """M2 golden: Python ↔ Dart portu (app/lib/m2_geometry) aynı görüntüde aynı özellikleri vermeli (#30).
 
-Üretir: contracts/examples/m2_scene_{plate,bowl,none}.png + contracts/examples/m2_geometry_golden.json
+Üretir: contracts/examples/m2_scene_{plate,bowl,none,tray}.png + contracts/examples/m2_geometry_golden.json
   cd ml && python tests/make_m2_golden.py
 features.py değişirse yeniden çalıştırın; tests/test_m2.py::test_golden_up_to_date eskiyse uyarır.
 """
@@ -20,7 +20,12 @@ from kalori.m2_geometry.features import extract  # noqa: E402
 EXAMPLES = HERE.parent.parent / "contracts" / "examples"
 GOLDEN = EXAMPLES / "m2_geometry_golden.json"
 # (ad, tür, eğim, yemek oranı, tohum); 480x640: depoda küçük kalsın
-SCENES = [("plate", "plate", 35, 0.30, 7), ("bowl", "bowl", 30, 0.35, 8), ("none", "none", 0, 0.30, 9)]
+SCENES = [
+    ("plate", "plate", 35, 0.30, 7, False),
+    ("bowl", "bowl", 30, 0.35, 8, False),
+    ("none", "none", 0, 0.30, 9, False),
+    ("tray", "plate", 25, 0.30, 10, True),  # tepsi kenarı tabak sanılmamalı (FPB, #21)
+]
 # Dart tarafı GrabCut'ın rastgele başlangıcını tohumlayamıyor (bkz. features._grabcut) → maske birkaç piksel oynar.
 TOLERANCE = {
     "center_px": 2.0,
@@ -41,8 +46,8 @@ def compute(png: Path) -> dict:
 
 def main() -> None:
     cases = []
-    for name, kind, tilt, frac, seed in SCENES:
-        img, _ = scene(kind, tilt, frac, seed=seed, size=(480, 640))
+    for name, kind, tilt, frac, seed, tray in SCENES:
+        img, _ = scene(kind, tilt, frac, seed=seed, size=(480, 640), tray=tray)
         png = EXAMPLES / f"m2_scene_{name}.png"
         cv2.imwrite(str(png), img, [cv2.IMWRITE_PNG_COMPRESSION, 9])
         cases.append({"image": png.name, "expected": compute(png)})

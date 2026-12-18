@@ -42,6 +42,14 @@ def test_realistic_plate(tilt, frac, color):
     assert abs(f["log_area_ratio"] - gt["log_area_ratio"]) < 0.1  # ~%10 alan hatası
 
 
+def test_tray_is_not_the_plate():
+    """FPB'de yemekler tepsi üstünde; tepsinin yuvarlatılmış dikdörtgen kenarı tabak sanılıyordu (#21)."""
+    img, gt = scene("plate", 25, 0.3, seed=10, tray=True)
+    f = extract(img)
+    assert f["plate_found"] and abs(f["ellipse"]["a"] / gt["plate_a"] - 1) < 0.05
+    assert abs(f["log_area_ratio"] - gt["log_area_ratio"]) < 0.1
+
+
 def test_bowl_detected():
     img, _ = scene("bowl", 35, 0.35, seed=35)
     assert extract(img)["container"] == "bowl"

@@ -39,6 +39,9 @@ L_WEIGHT = 0.15  # katı eşikte parlaklığın ağırlığı: gölge çoğunluk
 L_WEIGHT_LENIENT, COLOR_THR_MIN_LENIENT = 0.35, 12.0  # esnek eşik: koyu/dokulu yemek ve yedek yol
 RIM_SAME_THR = 15.0  # kase çeperi: iç ve dış bandın renk farkı bundan küçükse aynı malzeme
 TEX_THR = 14.0  # yerel L std (7x7): gölge pürüzsüz (~6-11), üzüm/pirinç dokulu
+# Konturun en küçük döndürülmüş dikdörtgenini doldurma oranı: elips π/4 ≈ 0,79, tepsi (yuvarlatılmış dikdörtgen) ≥ 0,96.
+# FPB'de tepsi kenarı tabak sanılıyordu (#21).
+MAX_RECT_FILL = 0.90
 
 
 @dataclass
@@ -110,6 +113,12 @@ def _ellipse_mask(shape, e: Ellipse, scale_r: float = 1.0) -> np.ndarray:
     u, v = dx * c + dy * s, -dx * s + dy * c  # w ekseni = açı yönü
     m[y0:y1, x0:x1] = ((u / w) ** 2 + (v / h) ** 2 <= 1.0) * 255
     return m
+
+
+def _rect_fill(cnt: np.ndarray) -> float:
+    """Kontur alanı / en küçük döndürülmüş dikdörtgenin alanı. Dikdörtgen benzeri (tepsi, kutu) şekillerde ~1."""
+    (_, (w, h), _) = cv2.minAreaRect(cnt)
+    return float(cv2.contourArea(cnt) / (w * h + 1e-6))
 
 
 def _support(edges_dil: np.ndarray, e: Ellipse, n: int = 180) -> float:
@@ -187,6 +196,8 @@ def _region_candidates(small: np.ndarray) -> list[Ellipse]:
                 comp = (cc == i).astype(np.uint8)
                 cnts, _ = cv2.findContours(comp, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
                 cnt = max(cnts, key=cv2.contourArea)
+                if _rect_fill(cnt) > MAX_RECT_FILL:  # tepsi / masa örtüsü / kutu
+                    continue
                 filled = np.zeros_like(comp)
                 cv2.drawContours(filled, [cnt], -1, 1, -1)
                 pts = cnt[:, 0, :]
@@ -225,7 +236,7 @@ def find_plate(img_bgr: np.ndarray, return_all: bool = False):
     contours, _ = cv2.findContours(cv2.dilate(edges, np.ones((3, 3), np.uint8)), cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
     cands: list[Ellipse] = []
     for c in contours:
-        if len(c) < 40:
+        if len(c) < 40 or _rect_fill(c) > MAX_RECT_FILL:
             continue
         (cx, cy), (w, h), ang = cv2.fitEllipse(c)
         a, b = max(w, h) / 2, min(w, h) / 2

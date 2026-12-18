@@ -30,6 +30,9 @@ const kColorThrMinLenient = 12.0;
 const kRimSameThr = 15.0;
 const kTexThr = 14.0;
 const kRegionIouMin = 0.86;
+
+/// Konturun en küçük döndürülmüş dikdörtgenini doldurma oranı üst sınırı: elips ≈ 0,79, tepsi ≥ 0,96 (#21).
+const kMaxRectFill = 0.90;
 const kKmeansStep = 2;
 const kKmeansIters = 20;
 const kKmeansEps = 1.0;
@@ -138,7 +141,7 @@ List<PlateEllipse> findPlates(cv.Mat bgr) {
   final (contours, _) = cv.findContours(_dilate(edges, 3), cv.RETR_LIST, cv.CHAIN_APPROX_NONE);
   final cands = <PlateEllipse>[];
   for (final c in contours) {
-    if (c.length < 40) continue;
+    if (c.length < 40 || _rectFill(c) > kMaxRectFill) continue;
     final e = PlateEllipse.fromRotatedRect(cv.fitEllipse(c));
     if (e.b <= 0 || e.b / e.a < kMinAxisRatio) continue;
     final rel = math.pi * e.a * e.b / (hh * ww);
@@ -151,6 +154,12 @@ List<PlateEllipse> findPlates(cv.Mat bgr) {
   cands.addAll(_regionCandidates(small));
   final sorted = _stableSortByScoreDesc(cands);
   return [for (final e in _dedupe(sorted)) e.scaled(1 / s)];
+}
+
+/// Kontur alanı / en küçük döndürülmüş dikdörtgenin alanı (Python `_rect_fill`).
+double _rectFill(cv.VecPoint c) {
+  final r = cv.minAreaRect(c);
+  return cv.contourArea(c) / (r.size.width * r.size.height + 1e-6);
 }
 
 double _centrality(PlateEllipse e, int hh, int ww) {
@@ -256,6 +265,7 @@ PlateEllipse? _regionEllipse(Uint8List comp, int compSum, int hh, int ww) {
       bestArea = a;
     }
   }
+  if (_rectFill(cnts[best]) > kMaxRectFill) return null; // tepsi / masa örtüsü / kutu
   final filledMat = cv.Mat.zeros(hh, ww, cv.MatType.CV_8UC1);
   cv.drawContours(filledMat, cnts, best, cv.Scalar.all(1), thickness: -1);
   final filled = _bytes(filledMat);
