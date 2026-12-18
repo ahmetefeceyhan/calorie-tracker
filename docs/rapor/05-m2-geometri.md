@@ -18,6 +18,8 @@ Python prototipi `ml/src/kalori/m2_geometry/features.py`, cihazdaki karşılığ
    - *Bölge tabanlı:* Lab renginde k-means (k = 3 ve 4). Büyük, içinde delik olan (tabaktaki yemek delik bırakır) ve
      uydurulan elipsle örtüşmesi (IoU) ≥ 0,86 olan bölgeler aday olur. Kenarın zayıf olduğu durumları (renkli
      tabak, ahşap masa, kadrajdan taşan tabak) bu yol yakalar.
+   - Dikdörtgene benzeyen adaylar elenir (kontur alanı / en küçük döndürülmüş dikdörtgen > 0,90; elips ≈ 0,79,
+     yuvarlatılmış köşeli tepsi ≥ 0,96). FPB'de tepsi kenarı tabak sanılıyordu.
    - Adaylar puana göre sıralanır, birbirine çok yakın olanlar tekilleştirilir; en iyisi tabaktır.
 2. **Eğim:** zayıf perspektif varsayımıyla dairesel tabak elips olarak görünür; eğim = arccos(b / a).
 3. **Yemek maskesi** (320 piksel, GrabCut): referans renk, tabak kenarındaki halkanın Lab medyanıdır.
@@ -60,13 +62,52 @@ Gözlenen hatalar: koyu gölgenin yemeğe katılması (birkaç fotoğrafta), bey
 **Süre:** Python, masaüstü CPU (2 çekirdek): üstten fotoğrafta medyan ~210 ms; yandan fotoğraflarda 1 s'ye kadar
 (çok sayıda aday). Telefon süreleri: #5.
 
-**FPB üzerinde nicel değerlendirme** (tabak bulma oranı, Spearman(alan, gram), ham piksel baseline): #21, FPB yükleyicisi
-(#8) bekleniyor.
+### Food Portion Benchmark (FPB) değerlendirmesi
+
+FPB (ISSAI, 2025): 138 Orta Asya yemeği, laboratuvarda tartılmış bileşen ağırlıkları, kutu etiketleri. Test etiketleri
+gizli olduğundan **val** bölümü kullanıldı: 2351 fotoğraf, 5723 bileşen (fotoğraf başına 2,4; tek bileşenli fotoğraf %31),
+107 sınıf. Kod: `ml/src/kalori/m2_geometry/eval_fpb.py`, yükleyici `ml/src/kalori/data/fpb.py`.
+
+Veri setinin yapısı sonucu belirliyor: her sınıf **3 porsiyon** (küçük / orta / büyük) içeriyor ve her porsiyon ~12 kez,
+1 üstten + 4 yandan açıyla, çoğunlukla bir tepsinin üstünde ve yanında başka kaplarla fotoğraflanmış.
+
+- **Tabak bulma: %24.** Tahmini eğim çeyrekleri 15° / 45° / 58°; fotoğrafların çoğu çok yatık yandan çekim.
+- Ölçütler: Spearman(log gram, özellik) fotoğraf düzeyinde ve sınıf içinde (medyan); **porsiyon sıralama doğruluğu** —
+  her porsiyonun (aynı gram) tüm açılardaki özellik ortalamasıyla, sınıf içindeki porsiyon çiftlerinin doğru sıralanma
+  oranı (şans = 0,5).
+- Karşılaştırılanlar: *ours* = log(yemek alanı / tabak alanı) (M2'nin M3'e verdiği özellik); *ours_box* = aynı özellik,
+  tabak olarak bileşenin etiket kutusunu içeren aday elips seçilerek (uygulamadaki kullanımı taklit eder: kullanıcı
+  ölçmek istediği tabağı çeker); *ham piksel* = log(yemek alanı / görüntü alanı); *etiket kutusu* = log(elle çizilmiş
+  kutunun alanı) — cihazda yok, yalnızca referans.
+
+| Özellik | Spearman, sınıf içi medyan | Porsiyon sıralama (sınıf sayısı) |
+|---|---|---|
+| ours | 0,06 | 0,58 (103) |
+| ours_box | 0,14 | 0,55 (55) |
+| ham piksel | 0,15 | 0,54 (103) |
+| etiket kutusu (referans) | 0,29 | 0,82 (103) |
+
+**Sonuç: FPB'de geometrik alan oranı aynı yemeğin porsiyonlarını şans düzeyinin pek üstünde ayırt edemiyor**; doğru tabak
+seçildiğinde de (ours_box) durum değişmiyor. Gözlenen nedenler:
+- *Kap aynı, doluluk farklı:* FPB porsiyonlarının çoğu aynı kâse/bardak/tabakta, farklı yükseklikte. Üstten görünen
+  alan oranı yüksekliği göremez (Sınırlılıklar).
+- *Açı:* yandan çekimde tabak çok basık ya da kısmen kapalı; tabak çoğu fotoğrafta bulunamıyor.
+- *Sahne:* tepsi, peçete, cetvel ve satranç tahtası işareti yemek maskesine karışıyor; çok kaplı sahnelerde M2'nin tek
+  tabak varsayımı tutmuyor (#36).
+- Etiket kutusunun bile 0,82'de kalması, bu veri setinde porsiyon farkının açı/uzaklık değişiminin yanında küçük olduğunu
+  gösteriyor.
+
+Uygulamanın kullanım koşulu (tek tabak, üstten ya da hafif eğik çekim) FPB'de neredeyse hiç yok: tabağı bulunmuş,
+eğimi < 30° ve tek bileşenli yalnızca 19 bileşen var. Bu koşulda değerlendirme için tartılı kendi fotoğraflarımız
+gerekiyor (demo, #40). Sistemin geri kalanı için anlamı: M3 geometriye düşük ağırlık vermeli; kişiselleştirme asıl olarak
+kullanıcı düzeltmelerinden öğrenir.
 
 ## Sınırlılıklar
 
 - Tabak dairesel ve tek renkli varsayılıyor; kare, desenli veya çok renkli tabaklarda kenar ve renk referansı bozulabilir.
-- Alan oranı hacim değildir: yemeğin yüksekliği (pilav yığını ↔ ince dilim) görünmez. Bu farkı M3'ün sınıf başına
-  öğrendiği katsayılar ve kullanıcı düzeltmeleri karşılar.
+- Alan oranı hacim değildir: yemeğin yüksekliği (pilav yığını ↔ ince dilim) ve kaptaki doluluk seviyesi (çorba, içecek)
+  görünmez. FPB sonucu bunun pratikte büyük bir sınır olduğunu gösteriyor. Bu farkı M3'ün sınıf başına öğrendiği
+  katsayılar ve kullanıcı düzeltmeleri karşılar.
+- Yandan çekimde tabak bulunamıyor; uygulama kullanıcıyı üstten ya da hafif eğik çekmeye yönlendirmeli.
 - Tabak çapı varsayılan 26 cm ya da kullanıcı ayarı; derinlikten çap tahmini stretch hedefi (#35).
 - Görüntüde tek tabak/tek yemek varsayılıyor; çoklu yemek stretch hedefi (#36).
