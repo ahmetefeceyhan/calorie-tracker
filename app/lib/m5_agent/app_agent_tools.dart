@@ -105,7 +105,9 @@ class AppAgentTools implements AgentTools {
         final post = s.posterior ?? (throw StateError('Slider için önce estimate_grams çağrılmalı'));
         final r = await ui.askGrams(post, sliderWidth ?? SliderWidth.wide);
         if (r == null) return null;
-        s.labelType = r.labelType;
+        s
+          ..labelType = r.labelType
+          ..eatenFraction = r.eatenFraction;
         return r.grams;
       case AskKind.confirm:
         final ok = await ui.confirm(text ?? '');
@@ -127,7 +129,9 @@ class AppAgentTools implements AgentTools {
   Future<String> logMeal({int? classId, required double grams, double eatenFraction = 1, DateTime? timestamp}) async {
     final s = _active;
     final cid = classId ?? s.classId;
-    final eaten = grams * eatenFraction;
+    // Açık argüman (LLM: "yarısını yedim") önceliklidir; yoksa slider ekranında seçilen oran.
+    final fraction = eatenFraction != 1 ? eatenFraction : s.eatenFraction;
+    final eaten = grams * fraction;
     final per100 = await lookupNutrition(classId: cid, name: s.freeText);
     final top1 = _cls[s.photoId]?.topk.first.classId;
 
@@ -175,6 +179,7 @@ class _Session {
   String? freeText;
   GramPosterior? posterior;
   LabelType? labelType;
+  double eatenFraction = 1;
   int taps = 0;
   _Session(this.photoId, this.startedAt);
 }

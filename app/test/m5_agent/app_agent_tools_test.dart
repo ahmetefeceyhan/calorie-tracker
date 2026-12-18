@@ -174,6 +174,17 @@ void main() {
     expect(meal.nutrition.kcal, closeTo(150, 1e-9));
   });
 
+  test('slider ekranında seçilen yenilen oran günlüğe, tabaktaki gram M3\'e gider', () async {
+    makeTools(const FixedPolicy(PolicyAction.sliderNarrow));
+    user.slider = const SliderResult(300, LabelType.sliderMoved, eatenFraction: 0.75);
+    final id = await StateMachineAgent(tools, tools.services.policy).run(tools.registerPhoto('/tmp/f.jpg'));
+    final meal = (await meals.byId(id!))!;
+
+    expect(meal.grams, 225);
+    expect(meal.nutrition.kcal, closeTo(337.5, 1e-9));
+    expect(portion.toJson()['n_labels'], 1);
+  });
+
   test('kullanıcı top-k\'yı iptal ederse öğün yazılmaz, M3 güncellenmez', () async {
     makeTools(const RulePolicy());
     user.pick = null;

@@ -4,6 +4,7 @@ import '../../core/contracts.dart';
 import '../class_names.dart';
 import '../meal_flow.dart';
 import '../photo_capture.dart';
+import 'log_screen.dart';
 import 'settings_screen.dart';
 
 /// Ana ekran: fotoğraf çek ya da galeriden seç → ajan çalışır → öğün kaydedilince özet gösterilir.
@@ -17,6 +18,7 @@ class CameraScreen extends StatefulWidget {
   static const cameraKey = Key('camera-take');
   static const galleryKey = Key('camera-gallery');
   static const settingsKey = Key('camera-settings');
+  static const logKey = Key('camera-log');
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -50,6 +52,16 @@ class _CameraScreenState extends State<CameraScreen> {
     appBar: AppBar(
       title: const Text('Kalori Ajanı'),
       actions: [
+        IconButton(
+          key: CameraScreen.logKey,
+          tooltip: 'Günlük',
+          icon: const Icon(Icons.calendar_today_outlined),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => LogScreen(meals: widget.flow.services.meals, names: widget.names),
+            ),
+          ),
+        ),
         IconButton(
           key: CameraScreen.settingsKey,
           tooltip: 'Ayarlar',

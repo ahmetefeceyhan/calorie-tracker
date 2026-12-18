@@ -13,9 +13,15 @@ Future<bool?> askConfirm(BuildContext context, String text) => showDialog<bool>(
   ),
 );
 
-Future<String?> askText(BuildContext context, {required String title, String? hint}) => showDialog<String>(
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  String? hint,
+  bool number = false,
+  String? Function(String)? validate,
+}) => showDialog<String>(
   context: context,
-  builder: (_) => _TextDialog(title: title, hint: hint),
+  builder: (_) => _TextDialog(title: title, hint: hint, number: number, validate: validate),
 );
 
 /// Tabak çapı (cm). Geçerli aralık 10–40 cm.
@@ -34,6 +40,12 @@ Future<double?> askPlateDiameter(BuildContext context, double current) async {
     ),
   );
   return s == null ? null : parseCm(s);
+}
+
+/// Tartı değeri: "245", "245,5" → g; 1–3000 dışıysa null.
+double? parseGrams(String s) {
+  final d = double.tryParse(s.trim().replaceAll(',', '.'));
+  return d != null && d >= 1 && d <= 3000 ? d : null;
 }
 
 /// "26", "26,5", "26.5" → cm; aralık dışıysa null.

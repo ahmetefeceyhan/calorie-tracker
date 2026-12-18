@@ -49,9 +49,9 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 - [x] Kamera ekranı (`image_picker`): çek / galeriden seç, fotoğrafı uygulama klasörüne kaydet (#10)
 - [x] Sonuç ekranı: top-k çipleri, "Hiçbiri" → serbest metin (#10; serbest metnin ajandaki yolu #20'de)
-- [ ] Slider ekranı (#10'da temel sürümü var: dar/geniş aralık, moved/untouched): varsayılan = `mean_g`, sınırlar = `[lo90_g, hi90_g]`, `slider_start` (anchoring önlemi 1)
+- [x] Slider ekranı (#10'da temel sürümü var: dar/geniş aralık, moved/untouched): varsayılan = `mean_g`, sınırlar = `[lo90_g, hi90_g]`, `slider_start` (anchoring önlemi 1)
   → dokunulmadıysa `label_type = slider_untouched`, oynandıysa `slider_moved`, "tarttım" → `weighed`
-- [ ] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
+- [x] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
   → MVP kriteri 3: toplamlar elle hesapla aynı (test)
 - [ ] Ayarlar: tabak çapı, LLM aç/kapa, dışa/içe aktar, verileri sil
   → #19: yedekle / geri yükle / verileri sil hazır; tabak çapı ve LLM aç/kapa kaldı
