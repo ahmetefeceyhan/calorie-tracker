@@ -98,9 +98,24 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'mercimek köftesi');
     await tester.tap(find.text('Tamam'));
+    // Gram diyaloğunun altında kamera ekranının ilerleme göstergesi döner: pumpAndSettle bitmez.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // Serbest metin yolu: ad besin tablosunda bulunur (sahte tablo her ada 120 kcal/100 g), gramaj yazılı sorulur.
+    expect(find.text('mercimek köftesi: yaklaşık kaç gram?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '150');
+    await tester.tap(find.text('Tamam'));
     await tester.pumpAndSettle();
-    // TODO(#20): serbest metin yolu. Şimdilik durum makinesi top-1 ile slider'a devam ediyor.
-    expect(find.byType(SliderScreen), findsOneWidget);
+
+    final meal = (await services.meals.all()).single;
+    expect(meal.classId, isNull);
+    expect(meal.freeTextName, 'mercimek köftesi');
+    expect(meal.grams, 150);
+    expect(meal.nutrition.kcal, closeTo(180, 1e-9));
+    expect(meal.classCorrected, isTrue);
+    expect(meal.predictedG, isNull);
+    expect(find.text('mercimek köftesi · 150 g · 180 kcal kaydedildi'), findsOneWidget);
   });
 
   testWidgets('sonuç ekranında geri → öğün yazılmaz, kamera ekranına dönülür', (tester) async {

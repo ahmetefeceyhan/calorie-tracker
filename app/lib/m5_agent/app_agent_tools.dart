@@ -1,6 +1,7 @@
 import '../core/contracts.dart';
 import '../core/services.dart';
 import '../data/meal_repository.dart';
+import 'state_machine.dart';
 import 'tools.dart';
 import 'user_interaction.dart';
 
@@ -36,6 +37,7 @@ class AppAgentTools implements AgentTools {
   final _geo = <String, GeometryFeatures>{};
   final _mealPhotos = <String, String>{};
   final _servedGrams = <String, double>{};
+  final _decisions = <String, AgentDecision>{};
   _Session? _session;
 
   /// Kameranın kaydettiği dosyayı araçların kullanacağı bir kimliğe bağlar.
@@ -44,6 +46,10 @@ class AppAgentTools implements AgentTools {
     _photoPaths[id] = path;
     return id;
   }
+
+  /// Durum makinesinin politika kararı ([StateMachineAgent.onDecision]); etkin öğüne bağlanır ve
+  /// `update_personal_model` M4 ödülünü bununla verir. LLM yolunda karar yoktur, ödül de verilmez.
+  void recordDecision(AgentDecision decision) => _active.decision = decision;
 
   String _path(String photoId) =>
       _photoPaths[photoId] ?? (throw ArgumentError.value(photoId, 'photoId', 'kayıtlı fotoğraf yok'));
@@ -105,7 +111,9 @@ class AppAgentTools implements AgentTools {
         final post = s.posterior ?? (throw StateError('Slider için önce estimate_grams çağrılmalı'));
         final r = await ui.askGrams(post, sliderWidth ?? SliderWidth.wide);
         if (r == null) return null;
-        s.labelType = r.labelType;
+        s
+          ..labelType = r.labelType
+          ..eatenFraction = r.eatenFraction;
         return r.grams;
       case AskKind.confirm:
         final ok = await ui.confirm(text ?? '');
@@ -127,7 +135,9 @@ class AppAgentTools implements AgentTools {
   Future<String> logMeal({int? classId, required double grams, double eatenFraction = 1, DateTime? timestamp}) async {
     final s = _active;
     final cid = classId ?? s.classId;
-    final eaten = grams * eatenFraction;
+    // Açık argüman (LLM: "yarısını yedim") önceliklidir; yoksa slider ekranında seçilen oran.
+    final fraction = eatenFraction != 1 ? eatenFraction : s.eatenFraction;
+    final eaten = grams * fraction;
     final per100 = await lookupNutrition(classId: cid, name: s.freeText);
     final top1 = _cls[s.photoId]?.topk.first.classId;
 
@@ -136,7 +146,8 @@ class AppAgentTools implements AgentTools {
       timestamp: timestamp ?? _now(),
       classId: cid,
       freeTextName: cid == null ? s.freeText : null,
-      predictedG: s.posterior?.meanG,
+      // "Hiçbiri" yolunda tahmin top-1 sınıfına aitti; bu yemeğin tahmini yok.
+      predictedG: cid == null ? null : s.posterior?.meanG,
       grams: eaten,
       // Etiket türü bilinmiyorsa (ör. LLM gramajı doğrudan verdi) en zayıf etiket: M3 onu az ağırlıklandırır.
       labelType: s.labelType ?? LabelType.sliderUntouched,
@@ -149,6 +160,7 @@ class AppAgentTools implements AgentTools {
     await meals.save(meal);
     _mealPhotos[meal.id] = s.photoId;
     _servedGrams[meal.id] = grams;
+    if (s.decision != null) _decisions[meal.id] = s.decision!;
     return meal.id;
   }
 
@@ -158,11 +170,23 @@ class AppAgentTools implements AgentTools {
     final photoId = _mealPhotos[mealId];
     final cls = _cls[photoId];
     final geo = _geo[photoId];
+    final served = _servedGrams[mealId] ?? meal.grams;
     // "Hiçbiri" yolu veya fotoğrafı olmayan (içe aktarılmış) öğün: M3'e etiket olmaz.
-    if (meal.classId == null || cls == null || geo == null) return;
-    // M3 tabaktaki porsiyonu öğrenir: yenilen oran değil, fotoğraftaki gramaj.
-    services.portion.update(meal.classId!, cls, geo, _servedGrams[mealId] ?? meal.grams, meal.labelType);
-    // TODO(M4, Faz 3): QuestionPolicy.reward — ödül formülü C'den gelince.
+    if (meal.classId != null && cls != null && geo != null) {
+      // M3 tabaktaki porsiyonu öğrenir: yenilen oran değil, fotoğraftaki gramaj.
+      services.portion.update(meal.classId!, cls, geo, served, meal.labelType);
+    }
+    final decision = _decisions.remove(mealId);
+    if (decision != null) {
+      final r = policyReward(
+        taps: meal.interaction?.taps ?? 0,
+        seconds: meal.interaction?.seconds ?? 0,
+        logErr: logError(served, meal.predictedG),
+        classCorrected: meal.classCorrected ?? false,
+      );
+      services.policy.reward(decision.action, decision.context, r);
+    }
+    await services.saveModels();
   }
 }
 
@@ -174,7 +198,9 @@ class _Session {
   String? freeText;
   GramPosterior? posterior;
   LabelType? labelType;
+  double eatenFraction = 1;
   int taps = 0;
+  AgentDecision? decision;
   _Session(this.photoId, this.startedAt);
 }
 
