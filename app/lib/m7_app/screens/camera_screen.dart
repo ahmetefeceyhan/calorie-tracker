@@ -4,6 +4,7 @@ import '../../core/contracts.dart';
 import '../class_names.dart';
 import '../meal_flow.dart';
 import '../photo_capture.dart';
+import 'settings_screen.dart';
 
 /// Ana ekran: fotoğraf çek ya da galeriden seç → ajan çalışır → öğün kaydedilince özet gösterilir.
 class CameraScreen extends StatefulWidget {
@@ -15,6 +16,7 @@ class CameraScreen extends StatefulWidget {
 
   static const cameraKey = Key('camera-take');
   static const galleryKey = Key('camera-gallery');
+  static const settingsKey = Key('camera-settings');
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -45,7 +47,19 @@ class _CameraScreenState extends State<CameraScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Kalori Ajanı')),
+    appBar: AppBar(
+      title: const Text('Kalori Ajanı'),
+      actions: [
+        IconButton(
+          key: CameraScreen.settingsKey,
+          tooltip: 'Ayarlar',
+          icon: const Icon(Icons.settings_outlined),
+          onPressed: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(services: widget.flow.services))),
+        ),
+      ],
+    ),
     body: Center(
       child: _busy
           ? const CircularProgressIndicator()

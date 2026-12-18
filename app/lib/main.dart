@@ -7,7 +7,8 @@ import 'm7_app/class_names.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final services = await bootstrap();
+  final storage = await openStorage();
+  final services = await bootstrap(meals: storage.meals, states: storage.states);
   final names = await ClassNames.load(rootBundle);
   runApp(KaloriApp(services: services, names: names));
 }

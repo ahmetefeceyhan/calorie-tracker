@@ -54,9 +54,10 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - [ ] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
   → MVP kriteri 3: toplamlar elle hesapla aynı (test)
 - [ ] Ayarlar: tabak çapı, LLM aç/kapa, dışa/içe aktar, verileri sil
-- [ ] SQLite şeması (`sqflite`): `meals`, `m3_state`, `m4_state`, `knn` + sürüm/migration
+  → #19: yedekle / geri yükle / verileri sil hazır; tabak çapı ve LLM aç/kapa kaldı
+- [x] SQLite şeması (`sqflite`): `meals` + `model_state` (M3/M4 durumu; k-NN M3'ün durumunun içinde) + sürüm/migration (#19)
   → `sqflite_common_ffi` ile birim testleri; uygulama kapanıp açılınca M3/M4 durumu korunuyor
-- [ ] JSON dışa/içe aktarma (`meal_log.schema.json`)
+- [x] JSON dışa/içe aktarma (`meal_log.schema.json`) (#19)
   → dışa aktar → sil → içe aktar = aynı veri (round-trip testi)
 - [ ] Model indirme ekranı: ilk açılışta indir, ilerleme, SHA-256 doğrulama, yeniden deneme; LLM'siz mod
   → bozuk dosya reddediliyor; LLM modeli inmeden uygulama durum makinesiyle tam çalışıyor

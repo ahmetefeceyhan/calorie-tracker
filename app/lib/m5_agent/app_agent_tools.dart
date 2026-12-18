@@ -162,7 +162,8 @@ class AppAgentTools implements AgentTools {
     if (meal.classId == null || cls == null || geo == null) return;
     // M3 tabaktaki porsiyonu öğrenir: yenilen oran değil, fotoğraftaki gramaj.
     services.portion.update(meal.classId!, cls, geo, _servedGrams[mealId] ?? meal.grams, meal.labelType);
-    // TODO(M4, Faz 3): QuestionPolicy.reward — ödül formülü C'den gelince.
+    // TODO(M4, #20): QuestionPolicy.reward — ödül formülü C'den gelince.
+    await services.saveModels();
   }
 }
 

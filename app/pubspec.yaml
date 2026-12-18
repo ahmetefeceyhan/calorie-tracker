@@ -10,17 +10,21 @@ environment:
 # KURAL: Bir paket, onu İLK KULLANAN PR'da eklenir (bkz. docs/YAPI.md → "Bağımlılıklar").
 # Sürümler `^x.y.z` ile yazılır, pubspec.lock commit'lenir.
 dependencies:
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
   image_picker: ^1.2.4
   material_ui: ^1.14.0
   path: ^1.9.1
   path_provider: ^2.1.7
+  share_plus: ^13.3.1
+  sqflite: ^2.4.7
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.8
 
 flutter:
   assets:

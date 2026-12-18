@@ -4,6 +4,7 @@ import 'package:kalori_ajan/core/fakes.dart';
 import 'package:kalori_ajan/core/ports.dart';
 import 'package:kalori_ajan/core/services.dart';
 import 'package:kalori_ajan/data/meal_repository.dart';
+import 'package:kalori_ajan/data/model_state_store.dart';
 import 'package:kalori_ajan/m4_policy/bandit.dart';
 import 'package:kalori_ajan/m5_agent/app_agent_tools.dart';
 import 'package:kalori_ajan/m5_agent/state_machine.dart';
@@ -83,6 +84,7 @@ void main() {
   late CountingGeometry geometry;
   late FakePortionModel portion;
   late InMemoryMealRepository meals;
+  late InMemoryModelStateStore states;
   late ScriptedUser user;
   late AppAgentTools tools;
   var clock = DateTime.utc(2026, 12, 17, 12);
@@ -94,6 +96,7 @@ void main() {
     policy: policy,
     nutrition: const FakeNutritionTable(), // 100 g = 150 kcal, 6 P, 18 K, 5 Y
     meals: meals,
+    states: states,
   );
 
   setUp(() {
@@ -101,6 +104,7 @@ void main() {
     geometry = CountingGeometry();
     portion = FakePortionModel();
     meals = InMemoryMealRepository();
+    states = InMemoryModelStateStore();
     user = ScriptedUser();
     clock = DateTime.utc(2026, 12, 17, 12);
   });
@@ -129,6 +133,7 @@ void main() {
     expect(meal.photoPath, '/tmp/yemek.jpg');
     expect(meal.interaction!.taps, 2);
     expect(portion.toJson()['n_labels'], 1);
+    expect((await states.load('m3'))!['n_labels'], 1, reason: 'M3 durumu güncellemeden sonra kaydedilir');
     expect(classifier.calls, 1, reason: 'aynı fotoğraf için model bir kez çalışmalı');
     expect(MealLog.fromJson(meal.toJson()).toJson(), meal.toJson(), reason: 'kayıt şemaya uygun olmalı');
   });
