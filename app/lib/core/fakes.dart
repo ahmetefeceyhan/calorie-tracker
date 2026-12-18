@@ -54,7 +54,11 @@ class FakePortionModel implements PortionModel {
   void update(int classId, ClassifierOutput cls, GeometryFeatures geo, double grams, LabelType labelType) => _labels++;
 
   @override
-  Map<String, Object?> toJson() => {'type': 'fake', 'n_labels': _labels};
+  Map<String, Object?> toJson() => {'type': 'fake', 'version': 1, 'n_labels': _labels};
+
+  @override
+  void restore(Map<String, Object?> state) =>
+      _labels = state['type'] == 'fake' && state['version'] == 1 ? state['n_labels']! as int : 0;
 }
 
 class FakeNutritionTable implements NutritionTable {
@@ -65,4 +69,9 @@ class FakeNutritionTable implements NutritionTable {
 
   @override
   Nutrition? per100g(int classId) => const Nutrition(kcal: 150, proteinG: 6, carbG: 18, fatG: 5);
+
+  /// Boş olmayan her ad için aynı değer.
+  @override
+  Nutrition? per100gByName(String name) =>
+      name.trim().isEmpty ? null : const Nutrition(kcal: 120, proteinG: 4, carbG: 12, fatG: 6);
 }

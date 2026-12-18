@@ -69,11 +69,13 @@ class FixedPolicy implements QuestionPolicy {
   final PolicyAction action;
   const FixedPolicy(this.action);
   @override
-  PolicyAction decide(ClassifierOutput cls, GeometryFeatures geo, GramPosterior post) => action;
+  PolicyAction decide(PolicyContext ctx) => action;
   @override
-  void reward(PolicyAction action, ClassifierOutput cls, GeometryFeatures geo, GramPosterior post, double r) {}
+  void reward(PolicyAction action, PolicyContext ctx, double r) {}
   @override
   Map<String, Object?> toJson() => const {};
+  @override
+  void restore(Map<String, Object?> state) {}
 }
 
 void main() {

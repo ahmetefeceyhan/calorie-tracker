@@ -3,7 +3,7 @@
 Klasörler, bağımlılık yönü ve adlandırma: [docs/YAPI.md](docs/YAPI.md). Bu belge iş akışını anlatır.
 
 ## Branch
-- `main` korumalı: doğrudan push yok, PR + 1 onay (ilgili CODEOWNER) + yeşil CI.
+- `main` korumalı: doğrudan push yok; PR + yeşil CI + branch `main` ile güncel olmalı. Onay zorunlu değil: CI yeşilse PR sahibi kendi merge eder.
 - Zorunlu CI kontrolleri: `python-test`, `flutter-test`, `android` (her PR'da çalışır). `ios` yalnızca `main`'e merge sonrası
   çalışır (macOS dakikası pahalı); kırmızı olursa düzeltme PR'ı öncelikli.
 - Branch adı: `<rol>/<modül>-<kısa-açıklama>` → `a/m7-slider`, `b/m1-litert`, `c/m3-knn`.
@@ -14,7 +14,7 @@ Klasörler, bağımlılık yönü ve adlandırma: [docs/YAPI.md](docs/YAPI.md). 
 ## PR
 - Küçük tut (< ~400 satır). Bir PR = bir iş (bir issue).
 - PR açmadan önce `make lint` ve `make test`.
-- `contracts/` veya `app/lib/core/` değişikliği **ayrı PR**, iki kişinin onayı, `schema_version` artışı.
+- `contracts/` veya `app/lib/core/` değişikliği **ayrı PR**; merge etmeden önce diğer iki kişi PR'a bakar (GitHub zorlamıyor, ekip kuralı). Uyumsuz değişiklikte `schema_version` artar.
 - Büyük model/veri dosyası commit'lenmez; ağırlıklar GitHub Releases'a (SHA-256 ile).
 - Yeni paket = onu ilk kullanan PR; `pubspec.lock` da commit'lenir.
 

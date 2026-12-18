@@ -66,7 +66,6 @@ def food_mask(img_rect: np.ndarray, center, radius: float, iters: int = 3) -> np
 
 def extract(
     img_bgr: np.ndarray,
-    embedding_pca: list[float] | None = None,
     plate_diameter_cm: float = 26.0,
     diameter_source: str = "default",
 ) -> dict:
@@ -81,7 +80,6 @@ def extract(
         "tilt_deg": None,
         "plate_diameter_cm": plate_diameter_cm,
         "diameter_source": diameter_source,
-        "embedding_pca": embedding_pca or [],
     }
     ell = find_plate(img_bgr)
     if ell is None:

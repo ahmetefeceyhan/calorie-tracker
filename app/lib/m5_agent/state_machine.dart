@@ -1,5 +1,6 @@
 import '../core/contracts.dart';
 import '../core/ports.dart';
+import 'policy_context.dart';
 import 'tools.dart';
 
 /// Deterministik ajan — B planı VE varsayılan yol. Uygulamanın her akışı bununla çalışmalı.
@@ -9,7 +10,12 @@ import 'tools.dart';
 class StateMachineAgent {
   final AgentTools tools;
   final QuestionPolicy policy;
-  StateMachineAgent(this.tools, this.policy);
+
+  /// `past_corrections` kaynağı (sınıf → oran). Uygulamada öğün günlüğünden hesaplanır ([pastCorrections]).
+  final Future<double> Function(int classId) corrections;
+
+  StateMachineAgent(this.tools, this.policy, {Future<double> Function(int classId)? corrections})
+    : corrections = corrections ?? ((_) async => 0);
 
   Future<String?> run(String photoId) async {
     final cls = await tools.classifyImage(photoId);
@@ -17,7 +23,7 @@ class StateMachineAgent {
     var classId = cls.topk.first.classId;
     var post = await tools.estimateGrams(photoId, classId);
 
-    var action = policy.decide(cls, geo, post);
+    var action = policy.decide(policyContext(cls, geo, post, pastCorrections: await corrections(classId)));
     if (action == PolicyAction.showTopk) {
       final pick = await tools.showTopk(3);
       if (pick.classId == null && pick.freeText == null) return null; // iptal
