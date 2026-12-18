@@ -55,7 +55,7 @@ app/lib/
 ├── m6_nutrition/          C — NutritionTable'ı uygular
 ├── m7_app/                A — app.dart (MaterialApp), meal_flow.dart (foto → ajan → öğün), screen_interaction.dart
 │                              (UserInteraction'ın ekranlı sürümü), photo_capture.dart, class_names.dart, screens/
-└── data/                  A — MealRepository (şimdilik bellekte; SQLite #19), dışa/içe aktarma
+└── data/                  A — db.dart (SQLite, sürüm/migration), MealRepository, ModelStateStore (M3/M4 durumu), export.dart (JSON yedek)
 app/test/                  lib/ ile AYNI klasör yapısı (test/m3_personal/... gibi)
 app/android/, app/ios/     `flutter create` çıktısı — A. Elle değişiklik yalnızca izin/ayar gerektiğinde (aşağıda)
 app/assets/
@@ -90,7 +90,8 @@ app/assets/
 | Paket | Modül | Ekleyen | Not |
 |---|---|---|---|
 | `image_picker`, `path_provider`, `path` | M7 | A | ✅ #10. `camera` yerine `image_picker`: sistem kamerası + galeri tek pakette, izin akışı hazır |
-| `sqflite` (+ testte `sqflite_common_ffi`) | M7 `data/` | A | |
+| `sqflite` (+ testte `sqflite_common_ffi`) | M7 `data/` | A | ✅ #19 |
+| `share_plus`, `file_picker` | M7 ayarlar | A | ✅ #19: yedeği paylaş / yedek dosyası seç |
 | `http`, `crypto` | M7 | A | Model indirme + SHA-256 |
 | `flutter_litert` | M1 | B | `tflite_flutter`'ın yerine geçti (o paket bırakıldı) |
 | `opencv_dart` | M2 | B | Yalnızca gereken modüller: `hooks.user_defines.dartcv4.include_modules` |

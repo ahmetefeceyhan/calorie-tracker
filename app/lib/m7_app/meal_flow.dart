@@ -18,7 +18,12 @@ class MealFlow {
 
   factory MealFlow(AppServices services, ScreenInteraction ui) {
     final tools = AppAgentTools(services: services, ui: ui, meals: services.meals);
-    final agent = StateMachineAgent(tools, services.policy, corrections: (c) => pastCorrections(services.meals, c));
+    final agent = StateMachineAgent(
+      tools,
+      services.policy,
+      corrections: (c) => pastCorrections(services.meals, c),
+      onDecision: tools.recordDecision,
+    );
     return MealFlow._(services, ui, tools, agent);
   }
 

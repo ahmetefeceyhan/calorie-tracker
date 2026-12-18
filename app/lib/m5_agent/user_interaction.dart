@@ -15,9 +15,11 @@ abstract interface class UserInteraction {
   Future<String?> askFreeText(String prompt);
 }
 
-/// Slider'ın sonucu: gramaj ve etiketin türü (anchoring önlemi 2–3: kullanıcı oynattı mı, tarttı mı).
+/// Slider'ın sonucu: tabaktaki gramaj, etiketin türü (anchoring önlemi 2–3: kullanıcı oynattı mı, tarttı mı)
+/// ve yenilen oran (günlüğe `grams × eatenFraction` yazılır; M3 tabaktaki [grams]'ı öğrenir).
 class SliderResult {
   final double grams;
   final LabelType labelType;
-  const SliderResult(this.grams, this.labelType);
+  final double eatenFraction;
+  const SliderResult(this.grams, this.labelType, {this.eatenFraction = 1});
 }
