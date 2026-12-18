@@ -92,6 +92,8 @@ def test_export_and_eval(sandbox):
     meta = export_litert.main(["--formats", "fp32,fp16,dyn8"])
     assert set(meta["files"]) == {"fp32", "fp16", "dyn8"} and meta["fp32_max_abs_diff_vs_pytorch"] < 1e-3
     assert meta["outputs"]["probs"] == [1, 25]
+    entry = json.loads((sandbox / "out" / "litert" / "m1_manifest_entry.json").read_text())
+    assert entry["file"] == "m1_dyn8.tflite" and entry["url"].startswith("https://") and len(entry["sha256"]) == 64
     res = eval.main(["--workers", "0", "--threads", "1"])
     assert res["rows"]["fp32"]["agree_pytorch"] > 0.98
     assert res["rows"]["fp16"]["agree_pytorch"] > 0.95

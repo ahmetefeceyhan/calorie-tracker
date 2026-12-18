@@ -17,7 +17,9 @@ dependencies = [
 # Windows/Linux/macOS: eğitim, kalibrasyon, değerlendirme
 train = ["torch>=2.3", "torchvision", "transformers>=4.49", "datasets>=3", "huggingface_hub", "pillow"]
 # Yalnızca Linux / WSL2 / Colab (Windows desteklenmiyor): LiteRT dönüşümü — #11
-export = ["litert-torch", "ai-edge-quantizer", "ai-edge-litert"]
+# Sürümler sabit: serbest bırakınca pip çözümleyemiyor (Python 3.14 + torch 2.16). Önce CPU torch kur:
+#   pip install "torch==2.14.1" "torchvision==0.29.1" --index-url https://download.pytorch.org/whl/cpu
+export = ["litert-torch==0.11.1", "ai-edge-quantizer==0.5.0", "ai-edge-litert==2.4.1"]
 agent = ["torch>=2.3", "transformers>=4.49", "peft", "trl", "datasets"]
 dev = ["pytest>=8", "ruff"]
 

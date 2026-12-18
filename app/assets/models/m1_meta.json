@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "model_id": "siglip2-base-tf25-finetune-u4-dyn8",
+  "file": "m1_dyn8.tflite",
+  "classes": [
+    "asure",
+    "baklava",
+    "biber_dolmasi",
+    "borek",
+    "cig_kofte",
+    "enginar",
+    "et_sote",
+    "gozleme",
+    "hamsi",
+    "hunkar_begendi",
+    "icli_kofte",
+    "ispanak",
+    "izmir_kofte",
+    "karniyarik",
+    "kebap",
+    "kisir",
+    "kuru_fasulye",
+    "lahmacun",
+    "lokum",
+    "manti",
+    "mucver",
+    "pirinc_pilavi",
+    "simit",
+    "taze_fasulye",
+    "yaprak_sarma"
+  ],
+  "temperature": 0.6524071097373962,
+  "preprocessing_schema_version": 2,
+  "input": {
+    "shape": [
+      1,
+      224,
+      224,
+      3
+    ],
+    "dtype": "float32",
+    "layout": "NHWC",
+    "range": [
+      0,
+      1
+    ]
+  },
+  "outputs": {
+    "probs": [
+      1,
+      25
+    ],
+    "embedding": [
+      1,
+      768
+    ]
+  },
+  "_not": "Temperature ve softmax grafın içinde; olasılıklar kalibre gelir. Çıktılar şekle göre ayrılır. Üreten: ml/src/kalori/m1_recognition/export_litert.py"
+}

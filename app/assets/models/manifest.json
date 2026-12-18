@@ -1,4 +1,14 @@
 {
   "schema_version": 1,
-  "models": []
+  "models": [
+    {
+      "id": "m1_classifier",
+      "file": "m1_dyn8.tflite",
+      "url": "https://github.com/ahmetefeceyhan/calorie-tracker/releases/download/m1-v1/m1_dyn8.tflite",
+      "sha256": "4392acf914effacdf9a6184e8ba7d6b634b774286e439ab92138db0b533d2981",
+      "bytes": 94646184,
+      "required": true,
+      "title": "Yemek tanıma"
+    }
+  ]
 }
