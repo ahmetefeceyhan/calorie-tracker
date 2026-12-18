@@ -93,7 +93,7 @@ app/assets/
 | `sqflite` (+ testte `sqflite_common_ffi`) | M7 `data/` | A | ✅ #19 |
 | `share_plus`, `file_picker` | M7 ayarlar | A | ✅ #19: yedeği paylaş / yedek dosyası seç |
 | `http`, `crypto` | M7 | A | Model indirme + SHA-256 |
-| `flutter_litert` | M1 | B | `tflite_flutter`'ın yerine geçti (o paket bırakıldı) |
+| `flutter_litert`, `image` | M1 | B | ✅ #23. `flutter_litert`, `tflite_flutter`'ın yerine geçti (o paket bırakıldı); `image`: JPEG çözme + EXIF + box resize (ön işleme v2) |
 | `opencv_dart` | M2 | B | Yalnızca gereken modüller: `hooks.user_defines.dartcv4.include_modules` |
 | `flutter_edge_ai` | M5 | A | `flutter_gemma`'nın yeni adı (o paket bırakıldı); `.litertlm` |
 
