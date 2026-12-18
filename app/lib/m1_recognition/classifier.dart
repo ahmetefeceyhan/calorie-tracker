@@ -19,12 +19,8 @@ import 'preprocess.dart';
 /// Olasılıklar grafın içinde kalibre edilir (temperature + softmax); burada yalnızca sıralanır.
 /// Çıktılar sıraya göre değil ŞEKLE göre ayrılır (contracts/preprocessing.json).
 class LiteRtFoodClassifier implements FoodClassifier {
-  LiteRtFoodClassifier({
-    required this.modelFile,
-    this.threads = 4,
-    this.topK = 5,
-    Future<String> Function()? loadMeta,
-  }) : _loadMeta = loadMeta ?? (() => rootBundle.loadString(M1Meta.asset));
+  LiteRtFoodClassifier({required this.modelFile, this.threads = 4, this.topK = 5, Future<String> Function()? loadMeta})
+    : _loadMeta = loadMeta ?? (() => rootBundle.loadString(M1Meta.asset));
 
   final File modelFile;
   final int threads;

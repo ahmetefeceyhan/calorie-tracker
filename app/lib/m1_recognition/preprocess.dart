@@ -15,12 +15,7 @@ Float32List preprocessForM1(img.Image image) {
   final rgb = oriented.format == img.Format.uint8 && oriented.numChannels == 3
       ? oriented
       : oriented.convert(format: img.Format.uint8, numChannels: 3);
-  final r = img.copyResize(
-    rgb,
-    width: kM1InputSize,
-    height: kM1InputSize,
-    interpolation: img.Interpolation.average,
-  );
+  final r = img.copyResize(rgb, width: kM1InputSize, height: kM1InputSize, interpolation: img.Interpolation.average);
   final out = Float32List(kM1InputSize * kM1InputSize * 3);
   var i = 0;
   for (var y = 0; y < kM1InputSize; y++) {
