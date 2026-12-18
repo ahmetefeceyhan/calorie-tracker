@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 
 
-def scene(kind="plate", tilt=40, food_frac=0.30, seed=0, size=(960, 1280), food_color=(40, 110, 190)):
+def scene(kind="plate", tilt=40, food_frac=0.30, seed=0, size=(960, 1280), food_color=(40, 110, 190), tray=False):
     rng = np.random.default_rng(seed)
     H, W = size
     # ahşap masa dokusu
@@ -15,7 +15,17 @@ def scene(kind="plate", tilt=40, food_frac=0.30, seed=0, size=(960, 1280), food_
     a = 0.36 * min(H, W) / 0.75 * 0.75
     b = a * np.cos(np.radians(tilt))
     ang = rng.uniform(-10, 10)
-    gt = {"plate_area": np.pi * a * b}
+    gt = {"plate_area": np.pi * a * b, "plate_a": a}
+    if tray:  # FPB'deki gibi tabak bir tepsinin üstünde: yuvarlatılmış dikdörtgen, bej plastik
+        t = np.zeros((H, W), np.uint8)
+        hw, hh, r = int(a * 1.45), int(b * 1.45), int(0.25 * b)
+        x0, x1, y0, y1 = int(cx - hw), int(cx + hw), int(cy - hh), int(cy + hh)
+        cv2.rectangle(t, (x0 + r, y0), (x1 - r, y1), 255, -1)
+        cv2.rectangle(t, (x0, y0 + r), (x1, y1 - r), 255, -1)
+        for px, py in [(x0 + r, y0 + r), (x1 - r, y0 + r), (x0 + r, y1 - r), (x1 - r, y1 - r)]:
+            cv2.circle(t, (px, py), r, 255, -1)
+        tm = cv2.GaussianBlur(t, (5, 5), 0).astype(np.float32)[..., None] / 255
+        img = img * (1 - tm) + tm * (np.array([120, 140, 150], np.float32) + rng.normal(0, 3, (H, W, 1)))
     if kind != "none":
         # gölge
         sh = np.zeros((H, W), np.uint8)

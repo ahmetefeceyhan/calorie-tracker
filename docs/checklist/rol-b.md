@@ -25,8 +25,8 @@
 - [x] Model dosyası Releases'a (`m1-v1`, `m1_dyn8.tflite`) + SHA-256 → `app/assets/models/manifest.json`; sınıflar ve temperature `app/assets/models/m1_meta.json`
 
 ## M2 — Geometri
-- [ ] Python prototipi: elips fit, eğim, homografi, GrabCut/eşik maskesi, kap türü
+- [x] Python prototipi: elips fit, eğim, homografi, GrabCut/eşik maskesi, kap türü (#59)
 - [ ] FPB'de değerlendirme (tabak bulma oranı, Spearman(alan, gram), ham piksel baseline)
-- [ ] `app/lib/m2_geometry`: `opencv_dart` portu (yalnızca gereken OpenCV modülleri) → `GeometryEstimator`
-  → Python ile aynı sentetik görüntüde aynı özellikler (golden test)
+- [x] `app/lib/m2_geometry`: `opencv_dart` portu (yalnızca gereken OpenCV modülleri) → `GeometryEstimator`
+  → Python ile aynı sentetik görüntüde aynı özellikler (golden test: `contracts/examples/m2_geometry_golden.json`) (#30)
 - [ ] Stretch: derinlikten tabak çapı, çoklu yemek
