@@ -28,13 +28,26 @@ void main() {
   late Directory dir;
   late String path;
 
+  final opened = <AppDatabase>[];
+
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('kalori_db_');
-    path = '${dir.path}/${AppDatabase.fileName}';
+    path = '${dir.path}${Platform.pathSeparator}${AppDatabase.fileName}';
   });
-  tearDown(() => dir.delete(recursive: true));
+  // Windows açık dosyayı silmez: testin kapatmadığı veritabanları önce kapatılır.
+  tearDown(() async {
+    for (final db in opened) {
+      if (db.db.isOpen) await db.close();
+    }
+    opened.clear();
+    await dir.delete(recursive: true);
+  });
 
-  Future<AppDatabase> open() => AppDatabase.open(path, factory: databaseFactoryFfi);
+  Future<AppDatabase> open() async {
+    final db = await AppDatabase.open(path, factory: databaseFactoryFfi);
+    opened.add(db);
+    return db;
+  }
 
   // Aynı davranış testleri hem bellekteki hem SQLite deposunda koşar.
   final repos = <String, Future<MealRepository> Function()>{
