@@ -59,7 +59,8 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
   → `sqflite_common_ffi` ile birim testleri; uygulama kapanıp açılınca M3/M4 durumu korunuyor
 - [x] JSON dışa/içe aktarma (`meal_log.schema.json`) (#19)
   → dışa aktar → sil → içe aktar = aynı veri (round-trip testi)
-- [ ] Model indirme ekranı: ilk açılışta indir, ilerleme, SHA-256 doğrulama, yeniden deneme; LLM'siz mod
+- [x] Model indirme ekranı: ilk açılışta indir, ilerleme, SHA-256 doğrulama, yeniden deneme; LLM'siz mod
+  → indirme listesi `app/assets/models/manifest.json` (şimdilik boş; modeller Releases'a çıkınca B ve A satır ekler)
   → bozuk dosya reddediliyor; LLM modeli inmeden uygulama durum makinesiyle tam çalışıyor
 
 ## Faz 3 — M5: durum makinesi (varsayılan yol)
