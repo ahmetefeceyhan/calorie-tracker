@@ -10,6 +10,7 @@
 - [ ] TurkishFoods-25 train/val/test bölümleri (sabit seed, `ml/configs/splits/`) + `contracts/classes.json`
 - [ ] SigLIP2-base fine-tune (lineer baş → gerekirse son blokları aç), MobileCLIP2 yedeği
 - [ ] Temperature scaling, ECE ölçümü, 768-d embedding dışa aktarımı
+  → C'nin PCA'sı için: verilen görüntü klasörünün (FPB, N5k) embedding'lerini `.npy`'ye yazan bir komut (ARAYUZLER.md "M3 özellik vektörü")
 - [ ] "Hiçbiri" için önceden hesaplanmış sınıf metin embedding'leri (`app/assets/`)
 - [x] `contracts/preprocessing.json` dolu (v2: box resize, NHWC [0,1], normalizasyon + temperature + softmax grafın içinde) + golden
 

@@ -29,6 +29,9 @@ abstract interface class GeometryEstimator {
 
 /// M3 — Kişisel gramaj modeli (Rol C).
 /// Python karşılığı: `ml/src/kalori/m3_personal/bayes.py` (`PersonalGramModel`).
+///
+/// Özellik vektörü `x`'i [cls] ve [geo]'dan modelin KENDİSİ kurar (embedding'in PCA'sı dahil;
+/// PCA matrisi M3'ün asset'idir). Tanım: `docs/ARAYUZLER.md` → "M3 özellik vektörü".
 abstract interface class PortionModel {
   /// Slider'ın varsayılanı ve sınırları buradan gelir.
   GramPosterior posterior(int classId, ClassifierOutput cls, GeometryFeatures geo);
@@ -36,20 +39,31 @@ abstract interface class PortionModel {
   /// Kullanıcının onayladığı gramaj = yeni etiket.
   void update(int classId, ClassifierOutput cls, GeometryFeatures geo, double grams, LabelType labelType);
 
-  /// Kalıcılık: A, bu JSON'u SQLite'a (`m3_state`) yazar/okur. Biçim C'nindir.
+  /// Yalnızca KULLANICI durumu (kişisel parametreler, k-NN hafızası). Genel öncül ve PCA asset'ten gelir,
+  /// buraya girmez. Biçim C'nindir; `type` ve `version` anahtarları zorunlu. A bunu SQLite'a (`m3_state`) yazar.
   Map<String, Object?> toJson();
+
+  /// Açılışta [toJson] çıktısıyla çağrılır. Tanımadığı `type`/`version` gelirse hata FIRLATMAZ:
+  /// durumu sıfırlar (kişisel model kaybolur, uygulama çalışmaya devam eder).
+  void restore(Map<String, Object?> state);
 }
 
 /// M4 — Soru sorma politikası (Rol C). Bandit hazır olana kadar kural politikası.
-/// Python karşılığı: `ml/src/kalori/m4_policy/bandit.py` (`rule_policy`, `LinTS`).
+/// Python karşılığı: `ml/src/kalori/m4_policy/bandit.py` (`rule_policy`, `LinTS.select(ctx)` / `update(ctx, …)`).
+///
+/// [PolicyContext]'i M5 (A) kurar: `top1_prob`, `margin12`, `plate_found`, `posterior_log_std` modül
+/// çıktılarından, `past_corrections` öğün günlüğünden (tanım: `docs/ARAYUZLER.md`).
 abstract interface class QuestionPolicy {
-  PolicyAction decide(ClassifierOutput cls, GeometryFeatures geo, GramPosterior post);
+  PolicyAction decide(PolicyContext ctx);
 
-  /// Öğün kaydedildikten sonra ödül (efor + hata) ile güncelleme. Kural politikasında boş.
-  void reward(PolicyAction action, ClassifierOutput cls, GeometryFeatures geo, GramPosterior post, double r);
+  /// Öğün kaydedildikten sonra ödül ile güncelleme. [ctx] karar anındaki bağlamdır. Kural politikasında boş.
+  void reward(PolicyAction action, PolicyContext ctx, double r);
 
-  /// Kalıcılık: A, bu JSON'u SQLite'a (`m4_state`) yazar/okur. Biçim C'nindir.
+  /// Yalnızca KULLANICI durumu (bandit A, b ve sayaçlar). `type` ve `version` zorunlu. A, SQLite'a (`m4_state`) yazar.
   Map<String, Object?> toJson();
+
+  /// [PortionModel.restore] ile aynı kurallar.
+  void restore(Map<String, Object?> state);
 }
 
 /// M6 — Besin tablosu (Rol C). Kaynak: `assets/nutrition/turkishfoods25.csv`.
@@ -58,4 +72,8 @@ abstract interface class NutritionTable {
 
   /// 100 g için değerler. Bilinmeyen sınıf → null.
   Nutrition? per100g(int classId);
+
+  /// "Hiçbiri" yolu ve ajanın `lookup_nutrition(name)` çağrısı: kullanıcının yazdığı ad ("kısır", "yoğurt").
+  /// Büyük/küçük harf ve Türkçe karakter farkını yok sayar. Bulunamazsa null.
+  Nutrition? per100gByName(String name);
 }

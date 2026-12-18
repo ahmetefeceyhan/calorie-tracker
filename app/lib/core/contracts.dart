@@ -185,7 +185,6 @@ class GeometryFeatures {
   final double? tiltDeg;
   final double plateDiameterCm;
   final DiameterSource diameterSource;
-  final List<double> embeddingPca;
   final double? latencyMs;
 
   const GeometryFeatures({
@@ -197,7 +196,6 @@ class GeometryFeatures {
     this.tiltDeg,
     this.plateDiameterCm = 26,
     this.diameterSource = DiameterSource.defaultValue,
-    this.embeddingPca = const [],
     this.latencyMs,
   });
 
@@ -212,7 +210,6 @@ class GeometryFeatures {
       tiltDeg: _dn(j['tilt_deg']),
       plateDiameterCm: _dn(j['plate_diameter_cm']) ?? 26,
       diameterSource: DiameterSource.fromWire(j['diameter_source']),
-      embeddingPca: _ds(j['embedding_pca']),
       latencyMs: _dn(j['latency_ms']),
     );
   }
@@ -227,7 +224,6 @@ class GeometryFeatures {
     'tilt_deg': tiltDeg,
     'plate_diameter_cm': plateDiameterCm,
     'diameter_source': diameterSource.wire,
-    'embedding_pca': embeddingPca,
     if (latencyMs != null) 'latency_ms': latencyMs,
   };
 }

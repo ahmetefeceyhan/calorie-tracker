@@ -1,6 +1,7 @@
 import '../core/contracts.dart';
 import '../core/services.dart';
 import '../m5_agent/app_agent_tools.dart';
+import '../m5_agent/policy_context.dart';
 import '../m5_agent/state_machine.dart';
 import 'screen_interaction.dart';
 
@@ -17,7 +18,8 @@ class MealFlow {
 
   factory MealFlow(AppServices services, ScreenInteraction ui) {
     final tools = AppAgentTools(services: services, ui: ui, meals: services.meals);
-    return MealFlow._(services, ui, tools, StateMachineAgent(tools, services.policy));
+    final agent = StateMachineAgent(tools, services.policy, corrections: (c) => pastCorrections(services.meals, c));
+    return MealFlow._(services, ui, tools, agent);
   }
 
   /// Kaydedilen öğün; kullanıcı bir adımda vazgeçerse null.

@@ -1,4 +1,4 @@
-# Modüller Arası Arayüzler (v1)
+# Modüller Arası Arayüzler (v1, 18 Aralık'ta dondu)
 
 Tek doğru kaynak `contracts/*.schema.json` dosyalarıdır; bu belge özetidir. Örnekler `contracts/examples/` altında ve Python + Dart testlerinde kullanılır.
 
@@ -10,6 +10,7 @@ Tek doğru kaynak `contracts/*.schema.json` dosyalarıdır; bu belge özetidir. 
 | Politika kararı | M4 | M5 | `policy_decision.schema.json` |
 | Öğün kaydı | M7 | SQLite, dışa aktarım | `meal_log.schema.json` |
 | Araç imzaları | M5 | LLM + durum makinesi | `tools.json` |
+| Ajanın bağlamı | M5 | FunctionGemma (eğitim + cihaz) | `agent_context.schema.json` |
 | Ön işleme | M1 (Python) | M1 (Dart) | `preprocessing.json` |
 
 ## Dart modül arayüzleri (`app/lib/core/ports.dart`)
@@ -21,13 +22,47 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
 |---|---|---|---|
 | `FoodClassifier` | M1 (B) | `load()`, `classify(imagePath) → ClassifierOutput` | `FakeFoodClassifier` |
 | `GeometryEstimator` | M2 (B) | `measure(imagePath, plateDiameterCm) → GeometryFeatures` | `FakeGeometryEstimator` |
-| `PortionModel` | M3 (C) | `posterior(...) → GramPosterior`, `update(..., grams, labelType)`, `toJson()` | `FakePortionModel` |
-| `QuestionPolicy` | M4 (C) | `decide(...) → PolicyAction`, `reward(..., r)`, `toJson()` | `RulePolicy` |
-| `NutritionTable` | M6 (C) | `load()`, `per100g(classId) → Nutrition?` | `FakeNutritionTable` |
+| `PortionModel` | M3 (C) | `posterior(classId, cls, geo) → GramPosterior`, `update(..., grams, labelType)`, `toJson()`, `restore(state)` | `FakePortionModel` |
+| `QuestionPolicy` | M4 (C) | `decide(PolicyContext) → PolicyAction`, `reward(action, PolicyContext, r)`, `toJson()`, `restore(state)` | `RulePolicy` |
+| `NutritionTable` | M6 (C) | `load()`, `per100g(classId) → Nutrition?`, `per100gByName(name) → Nutrition?` | `FakeNutritionTable` |
 
 ## Sabit kararlar
 - Sınıf kimlikleri: `contracts/classes.json` sırası (0–24). Sıra **asla** değişmez.
 - Gramaj her yerde **gram** (float); M3 içi hesaplar log-gram uzayında.
-- Embedding: 768 boyutlu, L2-normalize, float32. PCA'lı hali M3'e `x` içinde gider (boyut `geometry_features.embedding_pca`).
+- Embedding: 768 boyutlu, L2-normalize, float32. PCA'sını **M3 kendisi** alır (aşağıda); geometri çıktısında embedding yok.
 - Olasılıklar kalibre edilmiş (temperature scaling sonrası) ve toplamı 1.
 - Her JSON'da `schema_version`; uyumsuz sürüm → tüketici hata verir.
+
+## 18 Aralık kararları
+
+### M3 özellik vektörü `x` (sahibi C)
+- `x`'i `PortionModel` kendisi kurar: `posterior(classId, cls, geo)` ve `update(...)` ham `ClassifierOutput` ve
+  `GeometryFeatures` alır. Telefonda M2 yalnızca fotoğrafı gördüğü için embedding'i M2 taşıyamaz;
+  `geometry_features.embedding_pca` bu yüzden kaldırıldı.
+- PCA: C fit eder, öncülü fit ettiği görüntülerin (FPB + Nutrition5k, kapsama için TF-25 train) M1 embedding'leriyle.
+  Embedding'ler B'nin M1 modeliyle çıkarılır (`ml/src/kalori/m1_recognition`). B'nin son modeli gelene kadar
+  hazır SigLIP2-base embedding'leri kullanılır, son model gelince PCA ve öncül yeniden fit edilir.
+  Boyut `ml/configs/m3.yaml: pca_dim`. Çıktı: `app/assets/models/m3_pca.json` (ortalama + bileşenler).
+- Öneri (C onaylar ya da değiştirir; kesin tanım buraya yazılır):
+  `x = [plate_found, plate_found ? log(yemek alanı cm²) − ref : 0, container == bowl, embedding_pca(pca_dim)]`,
+  yemek alanı cm² = `exp(log_area_ratio) · π · (plate_diameter_cm / 2)²`.
+- Python'da `x`'i üreten tek bir fonksiyon olur; Dart portu aynı sayıları üretir (golden test, `contracts/examples/`).
+
+### `past_corrections` (M4 bağlamı, hesaplayan A)
+- `QuestionPolicy.decide/reward` artık `PolicyContext` alır (`policy_decision.context` ile alan alan aynı).
+  M5 kurar: `app/lib/m5_agent/policy_context.dart`.
+- `margin12 = p(top-1) − p(top-2)` (tek aday varsa p(top-1)).
+- `past_corrections` = bu kullanıcının, sınıfı top-1 tahminle aynı olarak kaydedilen son 20 öğününde sınıfı
+  düzelttiği öğünlerin oranı; öğün yoksa 0. Simülatör (C) aynı tanımı kullanır.
+
+### Kalıcılık (`toJson` / `restore`)
+- `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,
+  sayaçlar). Genel öncül ve PCA asset'ten yüklenir, JSON'a girmez.
+- JSON'da `type` ve `version` anahtarları zorunlu. `restore(state)` tanımadığı `type`/`version` gelirse hata
+  fırlatmaz, durumu sıfırlar (kişisel model kaybolur, uygulama çalışır).
+- A: her `update_personal_model`'den sonra `toJson` → SQLite (`m3_state`, `m4_state`); açılışta `restore` (#19).
+
+### Adla besin arama
+- `NutritionTable.per100gByName(name)`: "Hiçbiri" yolu ve ajanın `lookup_nutrition(name)` çağrısı. Büyük/küçük harf ve
+  Türkçe karakter farkını yok sayar (`gozleme` = `gözleme`); bulunamazsa null.
+

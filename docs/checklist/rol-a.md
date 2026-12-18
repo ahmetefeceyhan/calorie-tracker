@@ -36,7 +36,7 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 ## Faz 1 — Entegrasyon omurgası (contracts v1 ile birlikte)
 
-- [ ] `core/ports.dart` + `contracts/` B ve C ile birlikte gözden geçirilip **v1 olarak donduruldu**
+- [ ] `core/ports.dart` + `contracts/` B ve C ile birlikte gözden geçirilip **v1 olarak donduruldu** (dondurma PR'ı: C'nin 3 sorusu + adla besin arama; merge olunca işaretlenir)
   → üç rolün onayı olan PR; `contracts-v1` tag'i
 - [x] `core/contracts.dart` şemalarla tam eşleşiyor: eksik alanlar (`diameter_source`, `ellipse`, `knn_mean_g`, `slider_start`, `MealLog`), `fromJson`/`toJson`, enum ↔ snake_case eşlemesi
   → her şema için `contracts/examples/` örneğini Dart'ta parse edip geri yazan test

@@ -21,12 +21,15 @@ class RulePolicy implements QuestionPolicy {
   const RulePolicy();
 
   @override
-  PolicyAction decide(ClassifierOutput cls, GeometryFeatures geo, GramPosterior post) =>
-      rulePolicy(top1Prob: cls.top1Prob, plateFound: geo.plateFound, posteriorLogStd: post.logStd);
+  PolicyAction decide(PolicyContext ctx) =>
+      rulePolicy(top1Prob: ctx.top1Prob, plateFound: ctx.plateFound, posteriorLogStd: ctx.posteriorLogStd);
 
   @override
-  void reward(PolicyAction action, ClassifierOutput cls, GeometryFeatures geo, GramPosterior post, double r) {}
+  void reward(PolicyAction action, PolicyContext ctx, double r) {}
 
   @override
-  Map<String, Object?> toJson() => const {'type': 'rules'};
+  Map<String, Object?> toJson() => const {'type': 'rules', 'version': 1};
+
+  @override
+  void restore(Map<String, Object?> state) {} // öğrenmez, durumu yok
 }

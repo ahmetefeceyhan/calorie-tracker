@@ -14,11 +14,5 @@
   "tilt_deg": 39.2,
   "plate_diameter_cm": 26.0,
   "diameter_source": "default",
-  "embedding_pca": [
-    0.12,
-    -0.4,
-    0.05,
-    0.33
-  ],
   "latency_ms": 35.0
 }

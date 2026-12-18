@@ -119,7 +119,7 @@ class AppAgentTools implements AgentTools {
   @override
   Future<Nutrition?> lookupNutrition({int? classId, String? name}) async {
     if (classId != null) return services.nutrition.per100g(classId);
-    // TODO(M6, Rol C): adla arama ("hiçbiri" yolu) — sınıf metin embedding'leri + bulanık arama.
+    if (name != null) return services.nutrition.per100gByName(name);
     return null;
   }
 
@@ -142,7 +142,7 @@ class AppAgentTools implements AgentTools {
       labelType: s.labelType ?? LabelType.sliderUntouched,
       classCorrected: top1 != null && cid != top1,
       interaction: Interaction(taps: s.taps, seconds: _now().difference(s.startedAt).inMilliseconds / 1000),
-      // TODO(M6): adla bulunamayan yemekte besin değeri bilinmiyor; şimdilik 0 yazılıyor.
+      // Adla da bulunamayan yemekte besin değeri bilinmiyor; şimdilik 0 yazılıyor (#20: kullanıcıya sorulacak).
       nutrition: per100?.scaledTo(eaten) ?? const Nutrition(kcal: 0, proteinG: 0, carbG: 0, fatG: 0),
       photoPath: _photoPaths[s.photoId],
     );
