@@ -18,15 +18,14 @@ class AppAgentTools implements AgentTools {
   final DateTime Function() _now;
   final String Function() _newId;
 
-  double plateDiameterCm;
-  DiameterSource diameterSource;
+  /// Tabak çapı ve kaynağı ayarlardan okunur; ajan sorup değişirse ayarlara yazılır.
+  double get plateDiameterCm => services.settings.plateDiameterCm;
+  DiameterSource get diameterSource => services.settings.diameterSource;
 
   AppAgentTools({
     required this.services,
     required this.ui,
     required this.meals,
-    this.plateDiameterCm = 26,
-    this.diameterSource = DiameterSource.defaultValue,
     DateTime Function()? now,
     String Function()? newId,
   }) : _now = now ?? DateTime.now,
@@ -102,8 +101,10 @@ class AppAgentTools implements AgentTools {
       case AskKind.plateSize:
         final cm = await ui.askPlateDiameterCm(plateDiameterCm);
         if (cm != null && cm != plateDiameterCm) {
-          plateDiameterCm = cm;
-          diameterSource = DiameterSource.userSetting;
+          services.settings
+            ..plateDiameterCm = cm
+            ..diameterSource = DiameterSource.userSetting;
+          await services.saveSettings();
           _geo.remove(s.photoId); // geometri tabak çapına bağlı → yeniden ölçülmeli
         }
         return cm;

@@ -3,6 +3,7 @@
 /// `bootstrap.dart` doldurur; M5 ve M7 bunu alır. Bu dosya somut modül sınıfı import ETMEZ.
 library;
 
+import '../data/app_settings.dart';
 import '../data/meal_repository.dart';
 import '../data/model_state_store.dart';
 import 'contracts.dart';
@@ -17,6 +18,9 @@ class AppServices {
   final MealRepository meals;
   final ModelStateStore states;
 
+  /// Canlı ayarlar; değiştirince [saveSettings].
+  final AppSettings settings;
+
   const AppServices({
     required this.classifier,
     required this.geometry,
@@ -25,6 +29,7 @@ class AppServices {
     required this.nutrition,
     required this.meals,
     required this.states,
+    required this.settings,
   });
 
   /// M3 ve M4'ün kullanıcı durumunu depoya yazar. Her `update_personal_model`'den sonra çağrılır.
@@ -33,8 +38,12 @@ class AppServices {
     await states.save(ModelStateStore.m4, policy.toJson());
   }
 
-  /// Depodaki durumu canlı modellere yükler (açılışta ve içe aktarmadan sonra). Kayıt yoksa model olduğu gibi kalır.
+  Future<void> saveSettings() => states.save(ModelStateStore.settings, settings.toJson());
+
+  /// Depodaki durumu canlı modellere ve ayarlara yükler (açılışta ve içe aktarmadan sonra). Model kaydı yoksa model
+  /// olduğu gibi kalır; ayar kaydı yoksa ayarlar varsayılana döner.
   Future<void> restoreModels() async {
+    settings.restore(await states.load(ModelStateStore.settings));
     final Json? m3 = await states.load(ModelStateStore.m3);
     final Json? m4 = await states.load(ModelStateStore.m4);
     if (m3 != null) portion.restore(m3);

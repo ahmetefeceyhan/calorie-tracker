@@ -53,8 +53,8 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
   → dokunulmadıysa `label_type = slider_untouched`, oynandıysa `slider_moved`, "tarttım" → `weighed`
 - [x] Günlük ekranı: günün öğünleri, kcal + protein/karb/yağ toplamı
   → MVP kriteri 3: toplamlar elle hesapla aynı (test)
-- [ ] Ayarlar: tabak çapı, LLM aç/kapa, dışa/içe aktar, verileri sil
-  → #19: yedekle / geri yükle / verileri sil hazır; tabak çapı ve LLM aç/kapa kaldı
+- [x] Ayarlar: tabak çapı, LLM aç/kapa, dışa/içe aktar, verileri sil
+  → ayarlar `model_state` deposunda `settings` adıyla; yeniden açılışta geri geliyor, yedeğe giriyor
 - [x] SQLite şeması (`sqflite`): `meals` + `model_state` (M3/M4 durumu; k-NN M3'ün durumunun içinde) + sürüm/migration (#19)
   → `sqflite_common_ffi` ile birim testleri; uygulama kapanıp açılınca M3/M4 durumu korunuyor
 - [x] JSON dışa/içe aktarma (`meal_log.schema.json`) (#19)

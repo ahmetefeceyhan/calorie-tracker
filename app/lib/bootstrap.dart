@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'core/fakes.dart';
 import 'core/services.dart';
+import 'data/app_settings.dart';
 import 'data/db.dart';
 import 'data/meal_repository.dart';
 import 'data/model_state_store.dart';
@@ -28,6 +29,7 @@ Future<AppServices> bootstrap({MealRepository? meals, ModelStateStore? states}) 
     nutrition: const FakeNutritionTable(), // M6 (C) hazır olunca: CSV tablosu
     meals: meals ?? InMemoryMealRepository(),
     states: states ?? InMemoryModelStateStore(),
+    settings: AppSettings(),
   );
   await services.classifier.load();
   await services.nutrition.load();
