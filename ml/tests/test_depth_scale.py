@@ -1,0 +1,123 @@
+"""#35: derinlikle tabak çapı — model indirmeden (sahte derinlik haritasıyla)."""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from kalori.m2_geometry import eval_depth
+from kalori.m2_geometry.depth_scale import DEFAULT_F35_MM, focal_px, plate_diameter_cm, train_focal_px
+from kalori.m2_geometry.features import Ellipse
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+
+def _plate(a=300.0, b=240.0):
+    return Ellipse(640, 480, a, b, 0.0, _w=a, _h=b)
+
+
+def test_diameter_from_depth():
+    depth = np.full((960, 1280), 0.5)  # tabak 50 cm uzakta
+    f = 1000.0
+    # çap = 2a·Z/f = 600 · 0.5 / 1000 m = 30 cm
+    assert abs(plate_diameter_cm(_plate(), depth, f) - 30.0) < 1e-6
+
+
+def test_rim_depth_ignores_food_on_plate():
+    depth = np.full((960, 1280), 0.5)
+    depth[400:560, 560:720] = 0.42  # tabağın ortasındaki yemek kameraya daha yakın
+    assert abs(plate_diameter_cm(_plate(), depth, 1000.0) - 30.0) < 1e-6
+
+
+def test_out_of_range_is_rejected():
+    depth = np.full((960, 1280), 0.5)
+    assert plate_diameter_cm(_plate(a=100, b=80), depth, 1000.0) is None  # 10 cm: tabak değil
+    assert plate_diameter_cm(_plate(), np.full((960, 1280), np.nan), 1000.0) is None
+
+
+def test_fov_correction_scales_depth():
+    depth = np.full((960, 1280), 0.5)
+    f = 2 * train_focal_px(1280)  # telefon modelin eğitim kamerasının 2 katı odakta → derinlik 2 kat
+    plain = plate_diameter_cm(_plate(a=150, b=120), depth, f)
+    corr = plate_diameter_cm(_plate(a=150, b=120), depth, f, fov_correction=True)
+    assert plain is None or abs(corr / plain - 2) < 1e-6
+
+
+def test_focal_from_exif_and_default(tmp_path):
+    p = tmp_path / "a.jpg"
+    img = Image.new("RGB", (400, 300))
+    exif = img.getexif()
+    exif.get_ifd(0x8769)[41989] = 26  # FocalLengthIn35mmFilm
+    img.save(p, exif=exif.tobytes())
+    f, src = focal_px(p, 4000, 3000)
+    assert src == "exif_35mm" and abs(f - 26 * 5000 / 43.27) < 1e-6
+    f2, src2 = focal_px(None, 4000, 3000)
+    assert src2 == "default" and abs(f2 - DEFAULT_F35_MM * 5000 / 43.27) < 1e-6
+
+
+def test_eval_measure_with_fake_model(tmp_path):
+    from test_fpb import _fake_fpb
+
+    _fake_fpb(tmp_path)
+
+    class Fake:
+        def __call__(self, img):
+            return np.full(img.shape[:2], 0.5, np.float32)
+
+    rows = [
+        eval_depth.measure(p, Fake()) for p in sorted((tmp_path / "Food_Portion_Benchmark/val/images").glob("v*.jpg"))
+    ]
+    assert all("plate_cm" in r for r in rows)  # sentetik sahnelerde tabak hep bulunur
+    s = eval_depth.summarize(__import__("pandas").DataFrame(rows))
+    assert s["n_images"] == 10 and "plate_cm" in s
+
+
+def test_volume_scale_invariant_and_close():
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+
+    depth, food, plate, true, f = depth_scene()
+    a = food_volume_features(plate, food, depth, f)
+    b = food_volume_features(plate, food, depth * 2.3, f)  # model uzaklığı 2,3 kat fazla tahmin etse de
+    assert abs(a["log_vol_rel"] - b["log_vol_rel"]) < 1e-6 and abs(a["height_rel"] - b["height_rel"]) < 1e-9
+    assert abs(a["log_vol_rel"] - np.log(true)) < 0.2  # gerçek hacmin ~%20'si içinde
+
+
+def test_volume_grows_with_height():
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+
+    vols = [food_volume_features(*_pick(depth_scene(food_h=h)))["log_vol_rel"] for h in (0.01, 0.02, 0.04)]
+    assert vols[0] < vols[1] < vols[2]
+    assert abs((vols[2] - vols[0]) - np.log(4)) < 0.3  # yükseklik 4 kat → hacim ~4 kat
+
+
+def _pick(scene):
+    depth, food, plate, _, f = scene
+    return plate, food, depth, f
+
+
+def test_eval_volume_end_to_end(tmp_path):
+    from test_fpb import _fake_fpb
+
+    from kalori.m2_geometry import eval_volume
+
+    _fake_fpb(tmp_path)
+
+    class Fake:  # düz masa: yükseklik 0 → hacim çok küçük ama hesap uçtan uca çalışmalı
+        def __call__(self, img):
+            return np.full(img.shape[:2], 0.6, np.float32)
+
+    out = tmp_path / "out"
+    orig = eval_volume.DepthModel
+    eval_volume.DepthModel = Fake
+    try:
+        eval_volume.main(["--root", str(tmp_path), "--limit", "0", "--min-per-class", "3", "--out", str(out)])
+    finally:
+        eval_volume.DepthModel = orig
+    s = json.loads((out / "results.json").read_text(encoding="utf-8"))
+    assert s["n_with_plate"] >= 10 and s["features"]["area"]["serving_order_acc"] > 0.9
