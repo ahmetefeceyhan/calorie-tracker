@@ -38,3 +38,14 @@ def test_golden_matches_if_present():
         m.update(np.array(o["x"]), o["log_g"], g["noise_var"])
     if g["expected"]:
         np.testing.assert_allclose(m.mean, g["expected"]["mean"], atol=1e-9)
+
+
+def test_wider_class_prior_is_corrected_faster():
+    priors = [ClassPrior(mu=np.log(100), beta=np.zeros(2), var=v) for v in (0.2, 0.4)]
+    x = np.zeros(2)
+    moved = []
+    for c in (0, 1):
+        m = PersonalGramModel(priors)
+        m.update(c, x, 200.0)
+        moved.append(m.posterior(c, x)["log_mean"] - np.log(100))
+    assert moved[1] > moved[0]

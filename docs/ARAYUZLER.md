@@ -49,6 +49,29 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   - `ref`: tek global sabit, öncülün fit edildiği tüm eğitim verisinin ortalama `log(A)` değeri; `m3_priors.json`'da durur.
   - Sınıf farkları `x`'te değil, sınıf başına sabit terimde (`μ_c`) kalır.
 - Python'da `x`'i üreten tek bir fonksiyon olur; Dart portu aynı sayıları üretir (golden test, `contracts/examples/`).
+- PCA izdüşümü: `pca[i] = components[i] · (embedding − mean)`. Python: `kalori.m3_personal.features.build_x`.
+
+### Genel öncül asset'leri (sahibi C, #16)
+- `app/assets/models/m3_priors.json`: `version`, `pca_version`, `attribution`, `feature_names`, `log_area_ref`,
+  `classes[]` (`class_id`, `name`, `mu`, `beta[11]`, `var`, `typical_g`, `origin` = fpb | n5k | portion,
+  `n_portions`). `log g = mu + beta·x`, artık varyansı `var`.
+- `app/assets/models/m3_pca.json`: `version`, `attribution`, `embedding_model`, `mean[768]`, `components[8][768]`.
+  Embedding modeli (`m1_meta.json: model_id`) değişirse yeniden fit edilir: `python -m kalori.m3_personal.prior_fit`.
+- **Kaynak ve lisans:** öncül Food Portion Benchmark (ISSAI, CC BY-NC 4.0) ve Nutrition5k (Google, CC BY 4.0)
+  verisinden, PCA Food Portion Benchmark ve TurkishFoods-25 (Apache-2.0) görüntülerinden türetildi.
+  **Ticari kullanıma kapalı**; ticari dağıtım olursa FPB'siz yeniden üretilmeli.
+- **Geçici durum:** Geometri ve PCA katsayıları şu an 0. B'nin tabak bulma iyileştirmesi ve #35 (derinlikten çap)
+  gelince FPB ile yeniden fit edilecek; #40'taki tartılı telefon fotoğrafları ek doğrulama olacak. PCA FPB içinde
+  hatayı az azaltıyor (porsiyon bazlı CV, log-gram RMSE 0,634 → 0,612) ama farklı tarzdaki fotoğraflarda tahmini
+  2-3 kat kaydırabildiği için kapalı. Tahmin şimdilik sınıf öncülü + kullanıcı etiketlerinden (ve k-NN) gelir.
+- **Yeniden fit:** `cd ml && python -m kalori.m3_personal.prior_fit --features geometry` (ya da `all`; bayrak yoksa
+  beta = 0). M2 kodu, M1 modeli ya da eşleme tablosu değiştiyse ham özellikler kendiliğinden yeniden çıkarılır
+  (~25 dk; `data/raw/` altında FPB, Nutrition5k metadata, TurkishFoods-25, `models/m1_dyn8.tflite` gerekir; ek
+  paket `ai-edge-litert pyarrow`). #35 çapı M2 çıktısına koyduğunda `prior_data._geometry_rows`, sabit 26 cm
+  yerine o değeri kullanacak şekilde güncellenmeli.
+- `diameter_source` (depth | user | default) `x`'e **girmez**; varsayılan çapta alan terimi sıfırlanmaz.
+- Kullanıcı-sınıf sapmasının öncül varyansı `max(0,04, var − 0,18)`: geniş öncüllü sınıf etiketle daha hızlı düzelir.
+  Dart portu (`PersonalGramModel`) aynısını uygular.
 
 ### `past_corrections` (M4 bağlamı, hesaplayan A)
 - `QuestionPolicy.decide/reward` artık `PolicyContext` alır (`policy_decision.context` ile alan alan aynı).

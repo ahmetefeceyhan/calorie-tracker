@@ -1,0 +1,23 @@
+# Eşleşmeyen sınıflar (configs/class_map.yaml: match none) için tipik bir porsiyonun pişmiş ağırlığı (#16).
+# Öncülün ortalaması bu değer olur; varyansı geniştir ve bayes.py bu fazlalığı kullanıcı-sınıf sapmasına verdiği
+# için etiketler bu sınıflarda daha hızlı düzeltir.
+#
+# basis: source     → değer note'taki belgede geçiyor
+#        assumption → resmi pişmiş porsiyon değeri bulunamadı; note'ta dayanak
+# OMÜ = Ondokuz Mayıs Üni. yemek hizmeti teknik şartnamesi (2020), gramaj tablosu:
+#   portal.omu.edu.tr/upload/ihale/10010800/2020/06/files/YEMEKHIZMETIALIMITEKNIKSARTNAME.pdf
+
+asure: {grams: 135, basis: source, note: "OMÜ: puding/sütlaç/aşure 120-150 g"}
+cig_kofte: {grams: 150, basis: assumption, note: "bir porsiyon 6-8 sıkım x yaklaşık 20 g"}
+enginar: {grams: 150, basis: assumption, note: "bir çanak enginar ve iç sebzesi"}
+hamsi: {grams: 150, basis: assumption, note: "OMÜ pişmiş balık fileto 110-130 g; hamsi tava tabağı daha dolu"}
+hunkar_begendi: {grams: 250, basis: assumption, note: "lokanta menüsü: 180 g beğendi + 70 g et"}
+icli_kofte: {grams: 160, basis: assumption, note: "2 adet x yaklaşık 80 g"}
+ispanak: {grams: 200, basis: assumption, note: "bir sebze yemeği kepçesi/tabağı"}
+karniyarik: {grams: 250, basis: assumption, note: "lokanta menüsü: porsiyon yaklaşık 250 g"}
+kisir: {grams: 150, basis: assumption, note: "OMÜ bulgur çiğ 50-60 g; sebzeyle yaklaşık 150 g"}
+kuru_fasulye: {grams: 250, basis: assumption, note: "OMÜ tarifinde 50 g çiğ fasulye; pişince ve suyuyla yaklaşık 250 g"}
+lahmacun: {grams: 150, basis: assumption, note: "bir adet"}
+lokum: {grams: 40, basis: assumption, note: "2-3 adet"}
+mucver: {grams: 120, basis: assumption, note: "3 adet x yaklaşık 40 g"}
+taze_fasulye: {grams: 200, basis: assumption, note: "lokanta menüsü: porsiyon yaklaşık 200 g"}
