@@ -75,6 +75,24 @@
         "tilt_deg": 24.886368214131846,
         "food_rel_size": 0.085234375
       }
+    },
+    {
+      "image": "m2_scene_napkin.png",
+      "expected": {
+        "plate_found": true,
+        "container": "plate",
+        "ellipse": {
+          "cx": 364.99041748046875,
+          "cy": 216.6541748046875,
+          "a": 174.7097625732422,
+          "b": 151.5015411376953,
+          "angle_deg": 97.04863739013672
+        },
+        "log_area_ratio": -1.167535198965319,
+        "plate_rel_size": 0.27068418694978014,
+        "tilt_deg": 29.869581102479682,
+        "food_rel_size": 0.08421875
+      }
     }
   ]
 }
