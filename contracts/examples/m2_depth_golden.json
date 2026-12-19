@@ -1,0 +1,28 @@
+{
+  "description": "#35 Dart portu: Python food_volume_features ile ayn\u0131 sonu\u00e7 (depth_scale.py)",
+  "width": 320,
+  "height": 240,
+  "f_px": 250.0,
+  "depth_mask_h": 0.02,
+  "plate": {
+    "cx": 159.5,
+    "cy": 125.10066986083984,
+    "a": 54.5898551940918,
+    "b": 45.06675720214844,
+    "angle": 90.0,
+    "w": 45.06675720214844,
+    "h": 54.5898551940918
+  },
+  "true_log_vol_rel": -3.9474285010908265,
+  "expected": {
+    "height_rel": 0.06015280292663365,
+    "log_vol_rel": -3.9140317927986317,
+    "log_area_rel": -0.8616000788275225,
+    "height_signed": 0.060152793940775634,
+    "dm_height_rel": 0.11657448566177082,
+    "dm_log_vol_rel": -3.914032050268143,
+    "dm_log_area_rel": -1.5232427266201396,
+    "dm_height_signed": 0.11657448566177082
+  },
+  "tolerance_abs": 0.001
+}

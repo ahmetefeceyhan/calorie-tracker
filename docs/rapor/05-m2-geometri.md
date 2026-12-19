@@ -102,6 +102,62 @@ eğimi < 30° ve tek bileşenli yalnızca 19 bileşen var. Bu koşulda değerlen
 gerekiyor (demo, #40). Sistemin geri kalanı için anlamı: M3 geometriye düşük ağırlık vermeli; kişiselleştirme asıl olarak
 kullanıcı düzeltmelerinden öğrenir.
 
+### Derinlik (#35)
+
+**Model:** Depth Anything V2 Metric Indoor Small (24,8 M parametre, Apache-2.0; büyük sürümler CC-BY-NC olduğu için
+kullanılmadı). Tek fotoğraftan metre cinsinden derinlik verir. Kod: `ml/src/kalori/m2_geometry/depth_scale.py`.
+
+**1) Derinlikten tabak çapı (ölçek): olumsuz.** Çap ≈ 2a · Z / f (Z: tabak kenarının uzaklığı, f: odak uzaklığı).
+Doğrulama FPB'deki satranç tahtası işaretiyle yapıldı: gerçek kare kenarı 1,19 cm (aynı düzlemdeki cetvelden okundu).
+Yanlış algılamalar ayıklandıktan sonra derinlikten hesaplanan kare (`eval_depth.py`, 300 fotoğraf):
+
+| Kamera | Örnek | Hesaplanan kare | Sapma | Dağınıklık (IQR / medyan) |
+|---|---|---|---|---|
+| iPhone | 34 | 1,75 cm | 1,5 kat | %25 |
+| RealSense | 63 | 2,92 cm | 2,5 kat | %29 |
+
+Model masa üstü mesafede uzaklığı sistematik olarak fazla tahmin ediyor (oda ölçeğinde eğitildi), sapma kameraya göre
+değişiyor ve aynı düzenekte bile ±%25–30 dağınık. Çapta %25 hata alanda ~%50 demek; sabit varsayılan çapın (26 cm)
+hatası ise kullanıcı aynı tabakları kullandıkça sabit kalır ve M3 tarafından öğrenilir. **Ölçek için kullanılmıyor.**
+(FPB fotoğraflarında EXIF yok; odak 26 mm eşdeğeri varsayıldı. Telefonda EXIF olur, ama modelin kendi hatası kalır.)
+
+**2) Derinlikle yemek yüksekliği ve hacmi: olumlu.** Tabak kenarı halkasındaki noktalar 3B'ye taşınıp tabak düzlemi
+uydurulur (sağlam SVD); her yemek pikselinin düzlemden yüksekliği ölçülür. Hacim tabak çapının küpüne bölünür: modelin
+ölçek hatası (uzaklığı k kat yanlış tahmin) hacmi de çapın küpünü de k³ değiştirdiği için **sadeleşir**. Yemek maskesi
+de derinlikten alınır: tabağın içinde, düzlemden tabak çapının %2'sinden yüksek pikseller (renk maskesine göre yandan
+çekimde tabağa taşmaz). Sentetik 3B sahnelerde (15°–55° eğim) hacim gerçeğin %1–8'i içinde.
+
+FPB val, tabağı bulunan 1181 bileşen, 78 sınıf (`eval_volume.py`; tümü aynı bileşen kümesinde):
+
+| Özellik | Porsiyon sıralama (şans 0,5) | Spearman, sınıf içi medyan |
+|---|---|---|
+| Alan oranı, görüntüde (bugünkü M2) | 0,51 | 0,07 |
+| Yükseklik, renk maskesi | 0,64 | 0,18 |
+| **Hacim, derinlik maskesi** | **0,65** | **0,23** |
+| Alan, derinlik maskesi (düzlemde) | 0,63 | 0,23 |
+| Etiket kutusu (referans, cihazda yok) | 0,65 | 0,39 |
+
+Derinlikli hacim, alan oranının şans düzeyindeki sıralamasını etiket kutusunun düzeyine çıkarıyor. Fark ~230 porsiyon
+çiftinde ~0,13, istatistiksel belirsizliğin (~±0,03) ~4 katı. Derinlik maskesinin eşiği (çapın %0,5–5'i) sonucu
+belirsizlik düzeyinden fazla değiştirmiyor. Kâse/bardakta doluluk için denenen işaretli yükseklik katkı vermedi (0,59).
+Sınır: sonuç yalnızca tabağı bulunan bileşenler için (%21); FPB'nin yandan ve çok kaplı sahneleri kapsamı düşürüyor.
+
+**Cihaz modeli.** Depth Anything V2 Metric Indoor Small LiteRT'ye dönüştürüldü (`export_depth.py`; sabit girdi 392×518,
+dikey fotoğraf döndürülür). fp32 dönüşüm PyTorch sarmalayıcısıyla aynı (en büyük göreli fark 4·10⁻⁶).
+
+| Format | Boyut | Süre (masaüstü CPU, 4 iş parçacığı) |
+|---|---|---|
+| fp32 | 99,5 MB | 558 ms |
+| fp16 | 51,3 MB | 438 ms |
+| **dyn8** | **27,9 MB** | **315 ms** |
+
+FPB val'in ilk 1000 görüntüsünde (486 tabaklı bileşen, 54 sınıf) porsiyon sıralama: hacim (derinlik maskesi) PyTorch
+0,61, fp16 0,61, dyn8 0,66; yükseklik 0,65 / 0,64 / 0,65. Farklar bu örneklemin belirsizliği (~±0,05) içinde.
+Derinlik haritaları doğrudan karşılaştırıldığında (`compare_depth.py`, 386 görüntü) ölçek ayıklanmış log farkının
+medyanı dyn8'de %4,8, fp16'da %4,8: fark nicemlemeden değil, cihaz modelinin daha düşük girdi çözünürlüğünden
+(PyTorch kısa kenarı 518 px'e büyütür, cihaz 392 px kullanır). Cihazda **dyn8** kullanılıyor. Hacim hesabının Dart portu
+(`app/lib/m2_geometry/depth.dart`) Python ile ~10⁻⁸ farkla aynı (golden test).
+
 ## Sınırlılıklar
 
 - Tabak dairesel ve tek renkli varsayılıyor; kare, desenli veya çok renkli tabaklarda kenar ve renk referansı bozulabilir.
@@ -109,5 +165,6 @@ kullanıcı düzeltmelerinden öğrenir.
   görünmez. FPB sonucu bunun pratikte büyük bir sınır olduğunu gösteriyor. Bu farkı M3'ün sınıf başına öğrendiği
   katsayılar ve kullanıcı düzeltmeleri karşılar.
 - Yandan çekimde tabak bulunamıyor; uygulama kullanıcıyı üstten ya da hafif eğik çekmeye yönlendirmeli.
-- Tabak çapı varsayılan 26 cm ya da kullanıcı ayarı; derinlikten çap tahmini stretch hedefi (#35).
+- Tabak çapı varsayılan 26 cm ya da kullanıcı ayarı; derinlikten çap tahmini denendi, masa üstünde güvenilir değil (#35).
+- Derinlik modeli telefona 28 MB ek indirme ve fotoğraf başına birkaç yüz ms getirir (masaüstünde 315 ms; telefon: #5).
 - Görüntüde tek tabak/tek yemek varsayılıyor; çoklu yemek stretch hedefi (#36).

@@ -8,3 +8,4 @@
 *.tflite binary
 *.litertlm binary
 *.task binary
+*.f32 binary
