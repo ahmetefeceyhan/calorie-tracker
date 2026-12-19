@@ -66,6 +66,56 @@ void main() {
     expect(dot, closeTo(1, 1e-6));
   });
 
+  group('extractGeometry + derinlik', () {
+    final img = cv.imread('$dir/m2_scene_plate.png', flags: cv.IMREAD_COLOR);
+
+    // Kameradan 1 m'de düz masa; [bump] > 0 ise görüntü ortasında kameraya doğru tümsek (yemek).
+    DepthFn fake(double bump) => (cv.Mat m) {
+      final hh = m.rows, ww = m.cols, sg = 0.12 * math.max(hh, ww);
+      return Float32List.fromList([
+        for (var i = 0; i < hh * ww; i++)
+          1.0 - bump * math.exp(-(math.pow(i % ww - ww / 2, 2) + math.pow(i ~/ ww - hh / 2, 2)) / (2 * sg * sg)),
+      ]);
+    };
+
+    test('derinliksiz: hacim alanları null', () {
+      final f = extractGeometry(img).features;
+      expect(f.plateFound, isTrue);
+      expect(f.logVolumeRatio, isNull);
+      expect(f.depthLogAreaRatio, isNull);
+    });
+
+    test('düz derinlik: tabak düzleminden yüksek piksel yok → null, geometri aynı', () {
+      final a = extractGeometry(img).features, b = extractGeometry(img, depth: fake(0)).features;
+      expect(b.logVolumeRatio, isNull);
+      expect(b.logAreaRatio, closeTo(a.logAreaRatio!, 0.01)); // GrabCut rastgele başlar: çalıştırmalar arası küçük fark
+    });
+
+    test('tümsek: hacim ve alan dolu, tümsek büyüdükçe hacim artar', () {
+      final lo = extractGeometry(img, depth: fake(0.04)).features;
+      final hi = extractGeometry(img, depth: fake(0.08)).features;
+      // ignore: avoid_print
+      print('tümsek: ${lo.logVolumeRatio} → ${hi.logVolumeRatio}, alan ${lo.depthLogAreaRatio}');
+      expect(lo.logVolumeRatio, isNotNull);
+      expect(lo.depthLogAreaRatio, isNotNull);
+      expect(hi.logVolumeRatio!, greaterThan(lo.logVolumeRatio!));
+      expect(lo.toJson().containsKey('log_volume_ratio'), isTrue);
+    });
+
+    test('derinlik hata verirse geometri yine döner', () {
+      final f = extractGeometry(img, depth: (_) => throw StateError('model yok')).features;
+      expect(f.plateFound, isTrue);
+      expect(f.logVolumeRatio, isNull);
+    });
+
+    test('model dosyası yoksa tahminci derinliksiz çalışır', () async {
+      const est = OpenCvGeometryEstimator(depthModelPath: 'yok/m2_depth_dyn8.tflite');
+      final f = await est.measure('$dir/m2_scene_plate.png', plateDiameterCm: 26);
+      expect(f.plateFound, isTrue);
+      expect(f.logVolumeRatio, isNull);
+    });
+  });
+
   test('odak: 35 mm eşdeğerinden piksel', () {
     // 4032×3024, 26 mm-eş → ~3029 px (Python focal_px ile aynı formül)
     expect(focalPx(4032, 3024), closeTo(26 * 5040 / 43.27, 1e-9));
