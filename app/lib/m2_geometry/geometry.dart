@@ -6,6 +6,7 @@
 //
 // Tek fark: GrabCut GMM'leri cv::theRNG ile başlatır; Python tohumu ayarlar, opencv_dart bunu dışa açmıyor.
 // Bu yüzden maske birkaç piksel oynayabilir (log alan oranında ~0,01); golden toleransı bunu kapsar.
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -14,6 +15,7 @@ import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 import '../core/contracts.dart';
 import '../core/ports.dart';
+import 'depth.dart';
 
 const kWorkSide = 640; // tabak bulma çözünürlüğü (uzun kenar)
 const kMaskSide = 320; // GrabCut çözünürlüğü
@@ -56,21 +58,45 @@ const _cv32S = 4;
 
 /// `GeometryEstimator`: fotoğrafı okur, hesabı ayrı isolate'te yapar (UI donmasın).
 class OpenCvGeometryEstimator implements GeometryEstimator {
-  const OpenCvGeometryEstimator({this.diameterSource = DiameterSource.defaultValue});
+  const OpenCvGeometryEstimator({this.diameterSource = DiameterSource.defaultValue, this.depthModelPath});
 
   /// Tabak çapının nereden geldiği (ayarlardaki çap → `userSetting`). Sonuca olduğu gibi yazılır.
   final DiameterSource diameterSource;
 
+  /// #35: derinlik modeli (m2_depth_dyn8.tflite). Verilmezse ya da dosya yoksa hacim alanları null kalır.
+  final String? depthModelPath;
+
   @override
   Future<GeometryFeatures> measure(String imagePath, {required double plateDiameterCm}) {
     final source = diameterSource;
+    final modelPath = depthModelPath;
     return Isolate.run(() {
       final img = cv.imread(imagePath, flags: cv.IMREAD_COLOR);
       if (img.isEmpty) throw ArgumentError('Görüntü okunamadı: $imagePath');
-      return extractGeometry(img, plateDiameterCm: plateDiameterCm, diameterSource: source).features;
+      LiteRtDepthModel? model;
+      if (modelPath != null && File(modelPath).existsSync()) {
+        try {
+          model = LiteRtDepthModel(File(modelPath));
+        } catch (_) {
+          model = null; // derinlik isteğe bağlı: yüklenemezse geometri yine döner
+        }
+      }
+      try {
+        return extractGeometry(
+          img,
+          plateDiameterCm: plateDiameterCm,
+          diameterSource: source,
+          depth: model?.estimate,
+        ).features;
+      } finally {
+        model?.close();
+      }
     });
   }
 }
+
+/// Derinlik kaynağı: BGR görüntü → aynı boyutta derinlik (metre, satır sırasıyla). [LiteRtDepthModel.estimate].
+typedef DepthFn = Float32List Function(cv.Mat bgr);
 
 /// Tabak elipsi. [w], [h]: OpenCV `RotatedRect` yarı eksenleri ([angle] yönündeki ve ona dik); [a] ≥ [b].
 class PlateEllipse {
@@ -106,6 +132,7 @@ GeometryResult extractGeometry(
   cv.Mat bgr, {
   double plateDiameterCm = 26,
   DiameterSource diameterSource = DiameterSource.defaultValue,
+  DepthFn? depth,
 }) {
   final sw = Stopwatch()..start();
   final h = bgr.rows, w = bgr.cols;
@@ -116,6 +143,7 @@ GeometryResult extractGeometry(
   for (final v in mask) {
     foodPx += v;
   }
+  final vol = plate == null || depth == null ? null : depthVolume(bgr, plate, mask, depth);
   final features = plate == null
       ? GeometryFeatures(
           plateFound: false,
@@ -131,11 +159,29 @@ GeometryResult extractGeometry(
           logAreaRatio: math.log(math.max(foodPx.toDouble(), 1.0) / plate.area),
           plateRelSize: plate.area / (h * w),
           tiltDeg: tiltDeg(plate),
+          logVolumeRatio: vol?['dm_log_vol_rel'],
+          depthLogAreaRatio: vol?['dm_log_area_rel'],
           plateDiameterCm: plateDiameterCm,
           diameterSource: diameterSource,
           latencyMs: sw.elapsedMicroseconds / 1000,
         );
   return GeometryResult(features, cands, foodPx, foodPx / (h * w));
+}
+
+/// #35, Python `eval_volume._compute` ile aynı: derinlik ve hacim [kWorkSide] çözünürlükte; renk maskesi oraya
+/// INTER_NEAREST ile küçültülür. Odak EXIF'siz varsayılan (26 mm-eş). Derinlik hata verirse null (geometri yine döner).
+Map<String, double>? depthVolume(cv.Mat bgr, PlateEllipse plate, Uint8List mask, DepthFn depth) {
+  final (small, s) = _resize(bgr, kWorkSide);
+  final hh = small.rows, ww = small.cols;
+  try {
+    final d = depth(small);
+    final m = s == 1.0
+        ? mask
+        : _bytes(cv.resize(_mat8(bgr.rows, bgr.cols, mask), (ww, hh), interpolation: cv.INTER_NEAREST));
+    return foodVolumeFeatures(plate.scaled(s), m, d, hh, ww, focalPx(ww, hh));
+  } catch (_) {
+    return null;
+  }
 }
 
 double tiltDeg(PlateEllipse e) => math.acos((e.b / e.a).clamp(0.0, 1.0)) * 180 / math.pi;

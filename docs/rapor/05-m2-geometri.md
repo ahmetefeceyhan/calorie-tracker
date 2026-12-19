@@ -157,6 +157,9 @@ Derinlik haritaları doğrudan karşılaştırıldığında (`compare_depth.py`,
 medyanı dyn8'de %4,8, fp16'da %4,8: fark nicemlemeden değil, cihaz modelinin daha düşük girdi çözünürlüğünden
 (PyTorch kısa kenarı 518 px'e büyütür, cihaz 392 px kullanır). Cihazda **dyn8** kullanılıyor. Hacim hesabının Dart portu
 (`app/lib/m2_geometry/depth.dart`) Python ile ~10⁻⁸ farkla aynı (golden test).
+Uygulamada `OpenCvGeometryEstimator(depthModelPath: …)` derinliği tabak bulunduğunda çalıştırır ve sözleşmenin isteğe
+bağlı `log_volume_ratio` (= derinlik maskesiyle hacim / çap³, log) ve `depth_log_area_ratio` alanlarını doldurur;
+model yoksa ya da hata verirse bu alanlar null kalır, geri kalan geometri değişmez.
 
 ## Sınırlılıklar
 
