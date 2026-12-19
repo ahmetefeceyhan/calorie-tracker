@@ -108,9 +108,12 @@ def test_eval_volume_end_to_end(tmp_path):
 
     _fake_fpb(tmp_path)
 
-    class Fake:  # düz masa: yükseklik 0 → hacim çok küçük ama hesap uçtan uca çalışmalı
+    class Fake:  # görüntünün ortasında kameraya doğru bir tümsek (yemek): hesap uçtan uca çalışmalı
         def __call__(self, img):
-            return np.full(img.shape[:2], 0.6, np.float32)
+            h, w = img.shape[:2]
+            yy, xx = np.mgrid[0:h, 0:w]
+            bump = np.exp(-(((xx - w / 2) / (0.12 * w)) ** 2 + ((yy - h / 2) / (0.12 * h)) ** 2))
+            return (0.6 - 0.04 * bump).astype(np.float32)
 
     out = tmp_path / "out"
     orig = eval_volume.DepthModel
@@ -133,6 +136,14 @@ def test_eval_volume_end_to_end(tmp_path):
     finally:
         eval_volume.DepthModel = orig
     assert json.loads((out / "results.json").read_text(encoding="utf-8")) == s
+    eval_volume.DepthModel = Boom  # eşik taraması da önbellekten
+    try:
+        eval_volume.main(
+            ["--root", str(tmp_path), "--limit", "0", "--min-per-class", "3", "--out", str(out), "--mask-h", "0.02"]
+        )
+    finally:
+        eval_volume.DepthModel = orig
+    assert "dm0.02_vol" in json.loads((out / "results.json").read_text(encoding="utf-8"))["features"]
 
 
 def test_depth_mask_ignores_bad_color_mask():
@@ -162,3 +173,15 @@ def test_signed_height_sees_fill_level_below_rim():
         assert r["height_rel"] < 1e-6
         vals.append(r["height_signed"])
     assert vals[0] < vals[1] < vals[2] < 0
+
+
+def test_mask_threshold_sweep_keys():
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+
+    depth, food, plate, true, f = depth_scene(food_h=0.03)
+    r = food_volume_features(plate, food, depth, f, mask_hs=(0.005, 0.05))
+    assert {"dm0.005_log_vol_rel", "dm0.05_log_vol_rel"} <= r.keys()
+    # 3 cm yüksekliğindeki yemek: eşik 0,05·26 cm = 1,3 cm'nin üstünde kalır, hacim aşağı yukarı aynı
+    assert abs(r["dm0.05_log_vol_rel"] - np.log(true)) < 0.3

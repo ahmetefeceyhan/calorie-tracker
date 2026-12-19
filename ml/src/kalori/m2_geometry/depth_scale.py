@@ -130,10 +130,12 @@ def _fit_plane(P: np.ndarray, iters: int = 2) -> tuple[np.ndarray, np.ndarray] |
     return c, n
 
 
-DEPTH_MASK_H = 0.01  # derinlik maskesi: tabak düzleminden en az bu kadar (× tabak çapı) yüksek pikseller yemek
+DEPTH_MASK_H = 0.02  # derinlik maskesi: tabak düzleminden en az bu kadar (× tabak çapı) yüksekse yemek (FPB taraması)
 
 
-def food_volume_features(plate, food: np.ndarray, depth: np.ndarray, f_px: float) -> dict | None:
+def food_volume_features(
+    plate, food: np.ndarray, depth: np.ndarray, f_px: float, mask_hs: tuple[float, ...] = ()
+) -> dict | None:
     """plate (features.Ellipse), food ({0,1} renk maskesi) ve depth aynı çözünürlükte. Döner (ya da None):
     height_rel   : renk maskesinde ortalama yükseklik (≥ 0'a kırpılmış) / tabak çapı
     log_vol_rel  : log(renk maskesi hacmi / çap³)
@@ -190,4 +192,6 @@ def food_volume_features(plate, food: np.ndarray, depth: np.ndarray, f_px: float
     if not out:
         return None
     out.update(stats(h_signed > DEPTH_MASK_H * d, "dm_"))
+    for mh in mask_hs:
+        out.update(stats(h_signed > mh * d, f"dm{mh:g}_"))
     return out

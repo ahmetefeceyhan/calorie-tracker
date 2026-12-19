@@ -102,7 +102,19 @@ def _load(fn: Path) -> dict:
     return {"fpx": float(z["fpx"]), "depth": depth, "comps": comps}
 
 
-def process(path: str, comps, model, cache: Path | None = None) -> list[dict]:
+def _name(k: str) -> str | None:
+    """food_volume_features anahtarı → tablo adı (dm0.02_log_vol_rel → dm0.02_vol)."""
+    if k in _MAP:
+        return _MAP[k]
+    if k.startswith("dm") and "_" in k:
+        pre, rest = k.split("_", 1)
+        base = _MAP.get(rest)
+        if base in ("vol", "area3d", "height"):
+            return f"{pre}_{base}"
+    return None
+
+
+def process(path: str, comps, model, cache: Path | None = None, mask_hs: tuple[float, ...] = ()) -> list[dict]:
     fn = cache / (Path(path).stem + ".npz") if cache else None
     if fn is not None and fn.exists():
         r = _load(fn)
@@ -117,18 +129,18 @@ def process(path: str, comps, model, cache: Path | None = None) -> list[dict]:
         if "plate" in c:
             row["area"] = c["area"]
             cx, cy, a, b, ang, w_, h_ = c["plate"]
-            v = food_volume_features(Ellipse(cx, cy, a, b, ang, _w=w_, _h=h_), c["mask"], depth, r["fpx"])
+            v = food_volume_features(Ellipse(cx, cy, a, b, ang, _w=w_, _h=h_), c["mask"], depth, r["fpx"], mask_hs)
             if v is not None:
-                row.update({_MAP[k]: val for k, val in v.items() if k in _MAP})
+                row.update({_name(k): val for k, val in v.items() if _name(k)})
         rows.append(row)
     return rows
 
 
-def summarize(d: pd.DataFrame, min_per_class: int) -> dict:
+def summarize(d: pd.DataFrame, min_per_class: int, feats: list[str] | None = None) -> dict:
     """Tüm özellikler AYNI bileşen kümesinde (tabağı bulunanlar) karşılaştırılır."""
     sub = d[d["area"].notna()] if "area" in d else d.iloc[0:0]
     out = {"n_components": int(len(d)), "n_with_plate": int(len(sub)), "features": {}}
-    for f in FEATS:
+    for f in feats or FEATS:
         if f not in sub:
             continue
         acc, ncls = serving_order_acc(sub, f)
@@ -166,6 +178,11 @@ def main(argv=None) -> None:
     ap.add_argument("--min-per-class", type=int, default=6)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--fresh", action="store_true", help="önbelleği yok say ve yeniden yaz (M2 değiştiyse)")
+    ap.add_argument(
+        "--mask-h",
+        default="",
+        help="derinlik maskesi eşik taraması, tabak çapına oran (ör. 0.005,0.02,0.03); varsayılan 0.02 hep var",
+    )
     a = ap.parse_args(argv)
     cache = a.out / "cache"
     if a.fresh and cache.exists():
@@ -178,15 +195,17 @@ def main(argv=None) -> None:
         keep = set(imgs.sample(min(a.limit, len(imgs)), random_state=0))
         df = df[df["image"].isin(keep)]
     model = _LazyModel()
+    mask_hs = tuple(float(x) for x in a.mask_h.split(",") if x.strip())
+    feats = FEATS[:-1] + [f"dm{h:g}_{b}" for h in mask_hs for b in ("area3d", "vol", "height")] + ["bbox"]
     rows, t0 = [], time.time()
     groups = list(df.groupby("image"))
     for k, (img, g) in enumerate(groups):
-        rows += process(img, [(i, (r.cx, r.cy, r.w, r.h)) for i, r in g.iterrows()], model, cache)
+        rows += process(img, [(i, (r.cx, r.cy, r.w, r.h)) for i, r in g.iterrows()], model, cache, mask_hs)
         if k % 50 == 0:
             print(f"{k}/{len(groups)}  {time.time() - t0:.0f} s", flush=True)
     d = df.join(pd.DataFrame(rows).set_index("row"), how="inner")
     d["log_g"] = np.log(d["grams"])
-    s = summarize(d, a.min_per_class)
+    s = summarize(d, a.min_per_class, feats)
     a.out.mkdir(parents=True, exist_ok=True)
     d.to_csv(a.out / "components.csv", index=False)
     (a.out / "results.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
