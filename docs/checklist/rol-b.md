@@ -31,5 +31,6 @@
 - [x] `app/lib/m2_geometry`: `opencv_dart` portu (yalnızca gereken OpenCV modülleri) → `GeometryEstimator`
   → Python ile aynı sentetik görüntüde aynı özellikler (golden test: `contracts/examples/m2_geometry_golden.json`) (#30)
 - [x] Stretch: derinlik (#35) — tabak çapı/ölçek olumsuz, derinlikle hacim porsiyon sıralamayı 0,51 → 0,65 (FPB);
-  rapor `05-m2-geometri.md`. Uygulamaya taşıma: LiteRT + Dart + sözleşmede isteğe bağlı alan
+  rapor `05-m2-geometri.md`. LiteRT dyn8 (28 MB, FPB'de PyTorch ile aynı düzeyde) ve Dart portu (golden) hazır;
+  kalan: sözleşmede isteğe bağlı alan + `OpenCvGeometryEstimator`'a bağlama + model yayını (m2-depth-v1)
 - [ ] Stretch: çoklu yemek (#36)

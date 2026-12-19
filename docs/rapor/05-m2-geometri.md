@@ -142,6 +142,22 @@ Derinlikli hacim, alan oranının şans düzeyindeki sıralamasını etiket kutu
 belirsizlik düzeyinden fazla değiştirmiyor. Kâse/bardakta doluluk için denenen işaretli yükseklik katkı vermedi (0,59).
 Sınır: sonuç yalnızca tabağı bulunan bileşenler için (%21); FPB'nin yandan ve çok kaplı sahneleri kapsamı düşürüyor.
 
+**Cihaz modeli.** Depth Anything V2 Metric Indoor Small LiteRT'ye dönüştürüldü (`export_depth.py`; sabit girdi 392×518,
+dikey fotoğraf döndürülür). fp32 dönüşüm PyTorch sarmalayıcısıyla aynı (en büyük göreli fark 4·10⁻⁶).
+
+| Format | Boyut | Süre (masaüstü CPU, 4 iş parçacığı) |
+|---|---|---|
+| fp32 | 99,5 MB | 558 ms |
+| fp16 | 51,3 MB | 438 ms |
+| **dyn8** | **27,9 MB** | **315 ms** |
+
+FPB val'in ilk 1000 görüntüsünde (486 tabaklı bileşen, 54 sınıf) porsiyon sıralama: hacim (derinlik maskesi) PyTorch
+0,61, fp16 0,61, dyn8 0,66; yükseklik 0,65 / 0,64 / 0,65. Farklar bu örneklemin belirsizliği (~±0,05) içinde.
+Derinlik haritaları doğrudan karşılaştırıldığında (`compare_depth.py`, 386 görüntü) ölçek ayıklanmış log farkının
+medyanı dyn8'de %4,8, fp16'da %4,8: fark nicemlemeden değil, cihaz modelinin daha düşük girdi çözünürlüğünden
+(PyTorch kısa kenarı 518 px'e büyütür, cihaz 392 px kullanır). Cihazda **dyn8** kullanılıyor. Hacim hesabının Dart portu
+(`app/lib/m2_geometry/depth.dart`) Python ile ~10⁻⁸ farkla aynı (golden test).
+
 ## Sınırlılıklar
 
 - Tabak dairesel ve tek renkli varsayılıyor; kare, desenli veya çok renkli tabaklarda kenar ve renk referansı bozulabilir.
@@ -150,5 +166,5 @@ Sınır: sonuç yalnızca tabağı bulunan bileşenler için (%21); FPB'nin yand
   katsayılar ve kullanıcı düzeltmeleri karşılar.
 - Yandan çekimde tabak bulunamıyor; uygulama kullanıcıyı üstten ya da hafif eğik çekmeye yönlendirmeli.
 - Tabak çapı varsayılan 26 cm ya da kullanıcı ayarı; derinlikten çap tahmini denendi, masa üstünde güvenilir değil (#35).
-- Derinlik modeli telefona ~25–50 MB ek indirme ve fotoğraf başına birkaç yüz ms getirir (ölçüm: #5).
+- Derinlik modeli telefona 28 MB ek indirme ve fotoğraf başına birkaç yüz ms getirir (masaüstünde 315 ms; telefon: #5).
 - Görüntüde tek tabak/tek yemek varsayılıyor; çoklu yemek stretch hedefi (#36).
