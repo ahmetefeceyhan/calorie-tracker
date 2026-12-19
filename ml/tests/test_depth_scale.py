@@ -121,3 +121,44 @@ def test_eval_volume_end_to_end(tmp_path):
         eval_volume.DepthModel = orig
     s = json.loads((out / "results.json").read_text(encoding="utf-8"))
     assert s["n_with_plate"] >= 10 and s["features"]["area"]["serving_order_acc"] > 0.9
+    assert len(list((out / "cache").glob("*.npz"))) == 11
+
+    class Boom:  # ikinci çalıştırma önbellekten: model hiç çağrılmamalı
+        def __init__(self):
+            raise AssertionError("önbellek kullanılmadı")
+
+    eval_volume.DepthModel = Boom
+    try:
+        eval_volume.main(["--root", str(tmp_path), "--limit", "0", "--min-per-class", "3", "--out", str(out)])
+    finally:
+        eval_volume.DepthModel = orig
+    assert json.loads((out / "results.json").read_text(encoding="utf-8")) == s
+
+
+def test_depth_mask_ignores_bad_color_mask():
+    """Renk maskesi bütün tabağı kaplasa (yandan çekimde olduğu gibi) bile derinlik maskesi yalnızca yemeği alır."""
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+    from kalori.m2_geometry.features import _ellipse_mask
+
+    depth, food, plate, true, f = depth_scene(food_h=0.03)
+    whole_plate = (_ellipse_mask(depth.shape, plate, 1.0) > 0).astype(np.uint8)
+    r = food_volume_features(plate, whole_plate, depth, f)
+    assert abs(r["dm_log_vol_rel"] - np.log(true)) < 0.25
+    assert r["dm_log_area_rel"] < r["log_area_rel"] - 0.5  # derinlik maskesi tabağın küçük bir kısmı
+
+
+def test_signed_height_sees_fill_level_below_rim():
+    """Kâsedeki çorba ağzın altında: kırpılmış yükseklik 0, işaretli yükseklik doluluk arttıkça büyür."""
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+
+    vals = []
+    for h in (-0.06, -0.03, -0.01):  # yüzey ağzın 6 / 3 / 1 cm altında
+        depth, food, plate, _, f = depth_scene(food_h=h, food_r=0.1)
+        r = food_volume_features(plate, food, depth, f)
+        assert r["height_rel"] < 1e-6
+        vals.append(r["height_signed"])
+    assert vals[0] < vals[1] < vals[2] < 0

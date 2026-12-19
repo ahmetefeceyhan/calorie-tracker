@@ -130,10 +130,19 @@ def _fit_plane(P: np.ndarray, iters: int = 2) -> tuple[np.ndarray, np.ndarray] |
     return c, n
 
 
+DEPTH_MASK_H = 0.01  # derinlik maskesi: tabak düzleminden en az bu kadar (× tabak çapı) yüksek pikseller yemek
+
+
 def food_volume_features(plate, food: np.ndarray, depth: np.ndarray, f_px: float) -> dict | None:
-    """plate (features.Ellipse), food ({0,1} maske) ve depth aynı çözünürlükte. Döner (ya da None):
-    height_rel = yemeğin ortalama yüksekliği / tabak çapı; log_vol_rel = log(hacim / çap³); log_area_rel = log(yemek
-    taban alanı / tabak alanı) (düzlemde, perspektif düzeltilmiş)."""
+    """plate (features.Ellipse), food ({0,1} renk maskesi) ve depth aynı çözünürlükte. Döner (ya da None):
+    height_rel   : renk maskesinde ortalama yükseklik (≥ 0'a kırpılmış) / tabak çapı
+    log_vol_rel  : log(renk maskesi hacmi / çap³)
+    log_area_rel : log(renk maskesinin düzlemdeki alanı / tabak alanı)
+    height_signed: renk maskesinde KIRPILMAMIŞ ortalama yükseklik / çap — kâse/bardakta yemek ağzın altındadır;
+                   doluluk arttıkça bu değer büyür
+    dm_*         : aynısı DERİNLİK MASKESİYLE (tabağın içinde, düzlemden > DEPTH_MASK_H × çap yüksek pikseller;
+                   renkten bağımsız, yandan çekimde tabağa taşmaz)
+    """
     from kalori.m2_geometry.features import _ellipse_mask
 
     H, W = depth.shape
@@ -141,7 +150,9 @@ def food_volume_features(plate, food: np.ndarray, depth: np.ndarray, f_px: float
     ok = np.isfinite(depth) & (depth > 0)
     outer = _ellipse_mask(depth.shape, plate, RIM_BAND[1]) > 0
     inner = _ellipse_mask(depth.shape, plate, RIM_BAND[0]) > 0
-    ring = outer & ~inner & ok & (food == 0)
+    ring = outer & ~inner & ok
+    if (ring & (food == 0)).sum() >= 30:  # renk maskesi halkaya taşmışsa tüm halka (sağlam düzlem aykırıları atar)
+        ring &= food == 0
     vs, us = np.nonzero(ring)
     if len(us) < 30:
         return None
@@ -149,23 +160,34 @@ def food_volume_features(plate, food: np.ndarray, depth: np.ndarray, f_px: float
     if plane is None:
         return None
     c, n = plane
-    fm = (food > 0) & ok & (_ellipse_mask(depth.shape, plate, 1.0) > 0)
-    if fm.sum() < 20:
-        return None
-    vs, us = np.nonzero(fm)
-    z = depth[fm]
-    P = _backproject(us.astype(float), vs.astype(float), z, f_px, cx0, cy0)
-    h = np.clip((P - c) @ n, 0, None)
-    # pikselin düzlemdeki alanı: (Z/f)² / |cos(ışın, normal)|
-    rays = P / np.linalg.norm(P, axis=1, keepdims=True)
-    cos = np.clip(np.abs(rays @ n), 0.2, 1.0)
-    px_area = (z / f_px) ** 2 / cos
     zr = float(np.median(depth[ring]))
     d = 2 * plate.a * zr / f_px  # tabak çapı, derinlik biriminde
-    vol = float((h * px_area).sum())
-    area = float(px_area.sum())
-    return {
-        "height_rel": float((h * px_area).sum() / area) / d,
-        "log_vol_rel": float(np.log(max(vol, 1e-12) / d**3)),
-        "log_area_rel": float(np.log(area / (np.pi * d * d / 4))),
-    }
+
+    inside = (_ellipse_mask(depth.shape, plate, 0.95) > 0) & ok
+    vs, us = np.nonzero(inside)
+    z = depth[inside]
+    P = _backproject(us.astype(float), vs.astype(float), z, f_px, cx0, cy0)
+    h_signed = (P - c) @ n
+    rays = P / np.linalg.norm(P, axis=1, keepdims=True)
+    px_area = (z / f_px) ** 2 / np.clip(np.abs(rays @ n), 0.2, 1.0)
+    plate_area = np.pi * d * d / 4
+
+    def stats(sel: np.ndarray, prefix: str) -> dict:
+        if sel.sum() < 20:
+            return {}
+        a, hs = px_area[sel], h_signed[sel]
+        hc = np.clip(hs, 0, None)
+        area = float(a.sum())
+        return {
+            f"{prefix}height_rel": float((hc * a).sum() / area) / d,
+            f"{prefix}log_vol_rel": float(np.log(max(float((hc * a).sum()), 1e-12) / d**3)),
+            f"{prefix}log_area_rel": float(np.log(area / plate_area)),
+            f"{prefix}height_signed": float((hs * a).sum() / area) / d,
+        }
+
+    color = food[inside] > 0
+    out = stats(color, "")
+    if not out:
+        return None
+    out.update(stats(h_signed > DEPTH_MASK_H * d, "dm_"))
+    return out
