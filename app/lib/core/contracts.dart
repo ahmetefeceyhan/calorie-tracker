@@ -185,6 +185,12 @@ class GeometryFeatures {
   final double? tiltDeg;
   final double plateDiameterCm;
   final DiameterSource diameterSource;
+
+  /// İsteğe bağlı (#35): log(yemek hacmi / tabak çapı³), derinlik modeliyle. Model yoksa null.
+  final double? logVolumeRatio;
+
+  /// İsteğe bağlı (#35): log(yemek taban alanı / tabak alanı), derinlik maskesiyle. Model yoksa null.
+  final double? depthLogAreaRatio;
   final double? latencyMs;
 
   const GeometryFeatures({
@@ -196,6 +202,8 @@ class GeometryFeatures {
     this.tiltDeg,
     this.plateDiameterCm = 26,
     this.diameterSource = DiameterSource.defaultValue,
+    this.logVolumeRatio,
+    this.depthLogAreaRatio,
     this.latencyMs,
   });
 
@@ -210,6 +218,8 @@ class GeometryFeatures {
       tiltDeg: _dn(j['tilt_deg']),
       plateDiameterCm: _dn(j['plate_diameter_cm']) ?? 26,
       diameterSource: DiameterSource.fromWire(j['diameter_source']),
+      logVolumeRatio: _dn(j['log_volume_ratio']),
+      depthLogAreaRatio: _dn(j['depth_log_area_ratio']),
       latencyMs: _dn(j['latency_ms']),
     );
   }
@@ -224,6 +234,8 @@ class GeometryFeatures {
     'tilt_deg': tiltDeg,
     'plate_diameter_cm': plateDiameterCm,
     'diameter_source': diameterSource.wire,
+    if (logVolumeRatio != null) 'log_volume_ratio': logVolumeRatio,
+    if (depthLogAreaRatio != null) 'depth_log_area_ratio': depthLogAreaRatio,
     if (latencyMs != null) 'latency_ms': latencyMs,
   };
 }
