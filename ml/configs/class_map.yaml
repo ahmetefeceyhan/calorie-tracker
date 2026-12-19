@@ -1,0 +1,33 @@
+# TurkishFoods-25 → FPB / Nutrition5k sınıf eşlemesi (#15). Genel gramaj öncülü (#16) bunu kullanır.
+#
+# match: exact  → aynı yemek
+#        approx → farklı ama porsiyon biçimi ve ağırlığı yakın
+#        none   → yeterince yakın bir şey yok; öncül kap türünün genelinden gelir
+# Kural: emin olunmayan sınıf eşlenmez. Yanlış bir öncül, geniş bir genel öncülden daha zararlı.
+# n5k adları malzeme adıdır: tabak, o malzeme ağırlığın büyük kısmıysa kullanılır (#16).
+
+asure: {match: none}
+baklava: {fpb: [pahlava], match: exact}
+biber_dolmasi: {fpb: [golubcy], match: approx}     # golubcy = etli-pirinçli lahana sarması
+borek: {fpb: [borek], match: exact}
+cig_kofte: {match: none}
+enginar: {match: none}                             # N5k'da artichoke ağırlıklı tek tabak var
+et_sote: {fpb: [beefstroganov], match: approx}     # soslu küçük doğranmış dana
+gozleme: {fpb: [quesadilla], match: approx}
+hamsi: {match: none}                               # N5k balık porsiyonu garnitür boyutunda (medyan < 90 g)
+hunkar_begendi: {match: none}
+icli_kofte: {match: none}
+ispanak: {match: none}                             # N5k'daki ağırlıklı ıspanak çiğ salata
+izmir_kofte: {fpb: [meatball], match: approx}
+karniyarik: {match: none}                          # fried_aubergine porsiyonu yarısından küçük
+kebap: {fpb: [lulya_kebab], match: approx}
+kisir: {match: none}                               # N5k'da bulgur ağırlıklı yalnız iki tabak
+kuru_fasulye: {match: none}
+lahmacun: {match: none}                            # pizza çok daha kalın
+lokum: {match: none}
+manti: {fpb: [dumpling_with_soup], match: approx}
+mucver: {match: none}
+pirinc_pilavi: {fpb: [rice], match: exact}         # N5k'da pirinç garnitür boyutunda
+simit: {n5k: [bagels], match: approx}
+taze_fasulye: {match: none}                        # N5k'da garnitür boyutunda (medyan 65 g), haşlanmış
+yaprak_sarma: {fpb: [golubcy], match: approx}
