@@ -14,5 +14,7 @@
   "tilt_deg": 39.2,
   "plate_diameter_cm": 26.0,
   "diameter_source": "default",
+  "log_volume_ratio": -4.1,
+  "depth_log_area_ratio": -1.05,
   "latency_ms": 35.0
 }

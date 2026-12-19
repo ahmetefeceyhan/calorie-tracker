@@ -17,6 +17,8 @@
     "tilt_deg": {"type": ["number", "null"], "description": "acos(b/a) ile kamera eğimi"},
     "plate_diameter_cm": {"type": "number", "default": 26},
     "diameter_source": {"enum": ["default", "user_setting", "depth", "reference_object"]},
+    "log_volume_ratio": {"type": ["number", "null"], "description": "İSTEĞE BAĞLI (#35): log(yemek hacmi / tabak çapı³), derinlik modeliyle; ölçekten bağımsız. Derinlik modeli yoksa ya da tabak bulunamadıysa yok/null"},
+    "depth_log_area_ratio": {"type": ["number", "null"], "description": "İSTEĞE BAĞLI (#35): log(yemek taban alanı / tabak alanı), derinlik maskesiyle, tabak düzleminde. Yoksa null"},
     "latency_ms": {"type": "number"}
   }
 }

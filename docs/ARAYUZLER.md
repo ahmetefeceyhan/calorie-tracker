@@ -67,8 +67,13 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
 - **Yeniden fit:** `cd ml && python -m kalori.m3_personal.prior_fit --features geometry` (ya da `all`; bayrak yoksa
   beta = 0). M2 kodu, M1 modeli ya da eşleme tablosu değiştiyse ham özellikler kendiliğinden yeniden çıkarılır
   (~25 dk; `data/raw/` altında FPB, Nutrition5k metadata, TurkishFoods-25, `models/m1_dyn8.tflite` gerekir; ek
-  paket `ai-edge-litert pyarrow`). #35 çapı M2 çıktısına koyduğunda `prior_data._geometry_rows`, sabit 26 cm
-  yerine o değeri kullanacak şekilde güncellenmeli.
+  paket `ai-edge-litert pyarrow`).
+- **#35 sonucu (B):** derinlikten tabak **çapı** güvenilir çıkmadı (masa üstünde ±%25–30), `plate_diameter_cm`
+  varsayılan/kullanıcı ayarı olarak kalıyor. Bunun yerine `geometry_features`'a **isteğe bağlı** iki alan geldi:
+  `log_volume_ratio` = log(hacim / çap³) ve `depth_log_area_ratio`; ikisi de ölçekten bağımsız. FPB'de porsiyon
+  sıralamayı 0,51 → 0,65'e çıkarıyor (`docs/rapor/05-m2-geometri.md`). Derinlik modeli indirilmemişse ya da tabak
+  bulunamazsa alanlar yok/null → M3 bunları `x`'e eklerken eksik değeri 0 (+ "var mı" bayrağı) olarak almalı. FPB için
+  ham değerler: `python -m kalori.m2_geometry.eval_volume` (`runs/m2_volume/components.csv`: `dm_vol`, `dm_area3d`).
 - `diameter_source` (depth | user | default) `x`'e **girmez**; varsayılan çapta alan terimi sıfırlanmaz.
 - Kullanıcı-sınıf sapmasının öncül varyansı `max(0,04, var − 0,18)`: geniş öncüllü sınıf etiketle daha hızlı düzelir.
   Dart portu (`PersonalGramModel`) aynısını uygular.
