@@ -29,7 +29,7 @@ import numpy as np
 
 WORK_SIDE = 640  # tabak bulma çözünürlüğü (uzun kenar)
 MASK_SIDE = 320  # GrabCut çözünürlüğü (süreyi belirleyen adım; 640'ta ~4x yavaş)
-MIN_PLATE_REL = 0.06  # tabak elipsi görüntünün en az bu kadarı
+MIN_PLATE_REL = 0.02  # tabak elipsi görüntünün en az bu kadarı (yandan çekimde tabak küçük görünür)
 MAX_PLATE_REL = 0.95
 MIN_AXIS_RATIO = 0.35  # b/a; daha basık elipsler (~70° eğim) güvenilmez
 SUPPORT_MIN = 0.45  # elips çevresinin en az bu kadarı kenar pikseli üstünde olmalı
@@ -53,6 +53,7 @@ class Ellipse:
     angle: float  # derece, OpenCV fitEllipse açısı (büyük eksenin yönü değil, w ekseninin açısı)
     score: float = 0.0
     support: float = 0.0
+    fit_err: float = 0.0
 
     def cv(self, scale: float = 1.0):
         # OpenCV ((cx,cy),(w,h),angle) — w, angle yönündeki tam eksen
@@ -72,10 +73,11 @@ class Ellipse:
             self.a * s,
             self.b * s,
             self.angle,
-            self.score,
-            self.support,
-            self._w * s,
-            self._h * s,
+            score=self.score,
+            support=self.support,
+            fit_err=self.fit_err,
+            _w=self._w * s,
+            _h=self._h * s,
         )
 
 
@@ -129,7 +131,7 @@ def _support(edges_dil: np.ndarray, e: Ellipse, n: int = 180) -> float:
     y = e.cy + e._w * np.cos(t) * np.sin(ang) + e._h * np.sin(t) * np.cos(ang)
     H, W = edges_dil.shape
     inside = (x >= 0) & (x < W) & (y >= 0) & (y < H)
-    if inside.mean() < 0.5:  # tabağın yarısından fazlası kadraj dışında
+    if inside.mean() < MIN_INSIDE:  # tabağın önemli bir kısmı kadraj dışında: masa kenarı, uzak arka plan
         return 0.0
     xi, yi = x[inside].astype(int), y[inside].astype(int)
     return float((edges_dil[yi, xi] > 0).mean() * inside.mean() ** 0.5)
@@ -173,6 +175,10 @@ def _nearest(x: np.ndarray, centers: np.ndarray) -> np.ndarray:
     return best
 
 
+MIN_INSIDE = (
+    0.7  # elips çevresinin en az bu kadarı kadrajda (yakın çekimde tabak kenardan taşabilir; dev elips = masa kenarı)
+)
+REGION_MAX_BORDER = 0.35  # bölge konturunun en fazla bu kadarı kadraj kenarında olabilir
 REGION_IOU_MIN = 0.86  # bölge adayı: doldurulmuş bölge ile uydurulan elipsin örtüşmesi
 
 
@@ -203,7 +209,7 @@ def _region_candidates(small: np.ndarray) -> list[Ellipse]:
                 pts = cnt[:, 0, :]
                 on_border = (pts[:, 0] <= 1) | (pts[:, 1] <= 1) | (pts[:, 0] >= W - 2) | (pts[:, 1] >= H - 2)
                 fit = pts[~on_border]  # kadraj kenarındaki düz parça elipsi bozmasın
-                if len(fit) < 30 or on_border.mean() > 0.35:  # çoğu kadraj kenarı: masa, tabak değil
+                if len(fit) < 30 or on_border.mean() > REGION_MAX_BORDER:  # kadraja değen bölge: masa/örtü, tabak değil
                     continue
                 hole = float(filled.sum() - comp.sum()) / float(filled.sum())
                 if hole < 0.015:  # tabakta yemek olur → bölgede delik; deliksiz yuvarlak bölge yemeğin kendisidir
@@ -217,13 +223,56 @@ def _region_candidates(small: np.ndarray) -> list[Ellipse]:
                 inter = float((em & (filled > 0)).sum())
                 iou = inter / float((em | (filled > 0)).sum() + 1e-6)
                 inside = em.sum() / (np.pi * a * b + 1e-6)
-                if iou < REGION_IOU_MIN or inside < 0.5:
+                if iou < REGION_IOU_MIN or inside < MIN_INSIDE:
                     continue
                 e.support = iou
                 centrality = 1 - np.hypot((cx - W / 2) / W, (cy - H / 2) / H)
                 e.score = iou * (np.pi * a * b / (H * W)) ** 0.5 * centrality
                 out.append(e)
     return out
+
+
+ARC_MIN_PTS = 80  # bu uzunluktan kısa yaylardan elips önerilmez
+MAX_FIT_ERR = 0.08  # konturun uydurulan elipse ortalama uzaklığı (yarıçap oranı); dörtgen/kaşık ≈ 0,1+, elips ≈ 0,02
+
+
+def _arc_segments(pts: np.ndarray) -> list[np.ndarray]:
+    """Konturun kendisi + yarı uzunlukta, çeyrek adımlı yay pencereleri (kapalı kontur, başa sarar)."""
+    n = len(pts)
+    segs = [pts]
+    if n >= 2 * ARC_MIN_PTS:
+        L, step = n // 2, n // 4
+        segs += [np.take(pts, np.arange(i, i + L) % n, axis=0) for i in range(0, n, step)]
+    return segs
+
+
+def _fit_err(pts: np.ndarray, e: Ellipse) -> float:
+    """Noktaların elipse uzaklığı: ortalama |r - 1|, r = elips normuna göre yarıçap (1 = tam üstünde)."""
+    ang = np.radians(e.angle)
+    dx, dy = pts[:, 0] - e.cx, pts[:, 1] - e.cy
+    u, v = dx * np.cos(ang) + dy * np.sin(ang), -dx * np.sin(ang) + dy * np.cos(ang)
+    r = np.sqrt((u / max(e._w, 1e-6)) ** 2 + (v / max(e._h, 1e-6)) ** 2)
+    return float(np.mean(np.abs(r - 1)))
+
+
+def _edge_candidate(pts: np.ndarray, edges_dil: np.ndarray, H: int, W: int) -> Ellipse | None:
+    (cx, cy), (w, h), ang = cv2.fitEllipse(pts.reshape(-1, 1, 2))
+    a, b = max(w, h) / 2, min(w, h) / 2
+    if b <= 0 or b / a < MIN_AXIS_RATIO:
+        return None
+    rel = np.pi * a * b / (H * W)
+    if not (MIN_PLATE_REL <= rel <= MAX_PLATE_REL):
+        return None
+    e = Ellipse(cx, cy, a, b, ang, _w=w / 2, _h=h / 2)
+    e.fit_err = _fit_err(pts.astype(np.float64), e)
+    if e.fit_err > MAX_FIT_ERR:
+        return None
+    e.support = _support(edges_dil, e)
+    if e.support < SUPPORT_MIN:
+        return None
+    centrality = 1 - np.hypot((cx - W / 2) / W, (cy - H / 2) / H)
+    e.score = e.support * (rel**0.5) * centrality
+    return e
 
 
 def find_plate(img_bgr: np.ndarray, return_all: bool = False):
@@ -238,20 +287,13 @@ def find_plate(img_bgr: np.ndarray, return_all: bool = False):
     for c in contours:
         if len(c) < 40 or _rect_fill(c) > MAX_RECT_FILL:
             continue
-        (cx, cy), (w, h), ang = cv2.fitEllipse(c)
-        a, b = max(w, h) / 2, min(w, h) / 2
-        if b <= 0 or b / a < MIN_AXIS_RATIO:
-            continue
-        rel = np.pi * a * b / (H * W)
-        if not (MIN_PLATE_REL <= rel <= MAX_PLATE_REL):
-            continue
-        e = Ellipse(cx, cy, a, b, ang, _w=w / 2, _h=h / 2)
-        e.support = _support(edges_dil, e)
-        if e.support < SUPPORT_MIN:
-            continue
-        centrality = 1 - np.hypot((cx - W / 2) / W, (cy - H / 2) / H)
-        e.score = e.support * (rel**0.5) * centrality
-        cands.append(e)
+        pts = c[:, 0, :]
+        # Tüm kontur + yay parçaları: tabağa değen peçete/ekmek/bardak konturu elips olmaktan çıkarır, ama tabak
+        # kenarının bir yayı yine elips verir. Her öneri kenar desteğiyle (çevrenin kenarda olma oranı) doğrulanır.
+        for seg in _arc_segments(pts):
+            e = _edge_candidate(seg, edges_dil, H, W)
+            if e is not None:
+                cands.append(e)
     cands += _region_candidates(small)
     cands = _dedupe(sorted(cands, key=lambda e: -e.score))
     out = [e.scaled(1 / s) for e in cands]

@@ -17,7 +17,7 @@ import '../core/ports.dart';
 
 const kWorkSide = 640; // tabak bulma çözünürlüğü (uzun kenar)
 const kMaskSide = 320; // GrabCut çözünürlüğü
-const kMinPlateRel = 0.06;
+const kMinPlateRel = 0.02; // yandan çekimde tabak küçük görünür
 const kMaxPlateRel = 0.95;
 const kMinAxisRatio = 0.35;
 const kSupportMin = 0.45;
@@ -30,6 +30,18 @@ const kColorThrMinLenient = 12.0;
 const kRimSameThr = 15.0;
 const kTexThr = 14.0;
 const kRegionIouMin = 0.86;
+
+/// Elips çevresinin en az bu kadarı kadrajda olmalı (kadrajı taşan dev elips = masa kenarı).
+const kMinInside = 0.7;
+
+/// Bölge konturunun en fazla bu kadarı kadraj kenarında olabilir.
+const kRegionMaxBorder = 0.35;
+
+/// Bu uzunluktan kısa yaylardan elips önerilmez.
+const kArcMinPts = 80;
+
+/// Konturun uydurulan elipse ortalama uzaklığı (yarıçap oranı) üst sınırı; elips ≈ 0,02, dörtgen/kaşık ≈ 0,1+.
+const kMaxFitErr = 0.08;
 
 /// Konturun en küçük döndürülmüş dikdörtgenini doldurma oranı üst sınırı: elips ≈ 0,79, tepsi ≥ 0,96 (#21).
 const kMaxRectFill = 0.90;
@@ -142,18 +154,63 @@ List<PlateEllipse> findPlates(cv.Mat bgr) {
   final cands = <PlateEllipse>[];
   for (final c in contours) {
     if (c.length < 40 || _rectFill(c) > kMaxRectFill) continue;
-    final e = PlateEllipse.fromRotatedRect(cv.fitEllipse(c));
-    if (e.b <= 0 || e.b / e.a < kMinAxisRatio) continue;
-    final rel = math.pi * e.a * e.b / (hh * ww);
-    if (rel < kMinPlateRel || rel > kMaxPlateRel) continue;
-    e.support = _support(edgesDil, hh, ww, e);
-    if (e.support < kSupportMin) continue;
-    e.score = e.support * math.sqrt(rel) * _centrality(e, hh, ww);
-    cands.add(e);
+    // Tüm kontur + yay parçaları (Python `_arc_segments`): tabağa değen peçete konturu bozar, tabak yayı yine elips verir.
+    final xy = _ints(cv.Mat.fromVec(c), c.length * 2);
+    for (final seg in arcSegments(xy)) {
+      final e = _edgeCandidate(seg, edgesDil, hh, ww);
+      if (e != null) cands.add(e);
+    }
   }
   cands.addAll(_regionCandidates(small));
   final sorted = _stableSortByScoreDesc(cands);
   return [for (final e in _dedupe(sorted)) e.scaled(1 / s)];
+}
+
+/// Kontur noktaları (x,y çiftleri) → [tüm kontur, yarı uzunlukta ve çeyrek adımlı yay pencereleri] (başa sarar).
+List<Int32List> arcSegments(Int32List xy) {
+  final n = xy.length ~/ 2;
+  final segs = <Int32List>[xy];
+  if (n >= 2 * kArcMinPts) {
+    final len = n ~/ 2, step = n ~/ 4;
+    for (var i = 0; i < n; i += step) {
+      final seg = Int32List(len * 2);
+      for (var j = 0; j < len; j++) {
+        final k = (i + j) % n;
+        seg[2 * j] = xy[2 * k];
+        seg[2 * j + 1] = xy[2 * k + 1];
+      }
+      segs.add(seg);
+    }
+  }
+  return segs;
+}
+
+/// Noktaların elipse ortalama uzaklığı: |r - 1|, r = elips normuna göre yarıçap (Python `_fit_err`).
+double fitErr(Int32List xy, PlateEllipse e) {
+  final ang = e.angle * (math.pi / 180);
+  final c = math.cos(ang), s = math.sin(ang);
+  final w = math.max(e.w, 1e-6), h = math.max(e.h, 1e-6);
+  final n = xy.length ~/ 2;
+  var sum = 0.0;
+  for (var i = 0; i < n; i++) {
+    final dx = xy[2 * i] - e.cx, dy = xy[2 * i + 1] - e.cy;
+    final u = (dx * c + dy * s) / w, v = (-dx * s + dy * c) / h;
+    sum += (math.sqrt(u * u + v * v) - 1).abs();
+  }
+  return sum / n;
+}
+
+PlateEllipse? _edgeCandidate(Int32List xy, Uint8List edgesDil, int hh, int ww) {
+  final pts = cv.VecPoint.fromMat(cv.Mat.fromList(xy.length ~/ 2, 1, cv.MatType.CV_32SC(2), xy));
+  final e = PlateEllipse.fromRotatedRect(cv.fitEllipse(pts));
+  if (e.b <= 0 || e.b / e.a < kMinAxisRatio) return null;
+  final rel = math.pi * e.a * e.b / (hh * ww);
+  if (rel < kMinPlateRel || rel > kMaxPlateRel) return null;
+  if (fitErr(xy, e) > kMaxFitErr) return null;
+  e.support = _support(edgesDil, hh, ww, e);
+  if (e.support < kSupportMin) return null;
+  e.score = e.support * math.sqrt(rel) * _centrality(e, hh, ww);
+  return e;
 }
 
 /// Kontur alanı / en küçük döndürülmüş dikdörtgenin alanı (Python `_rect_fill`).
@@ -211,7 +268,7 @@ double _support(Uint8List edgesDil, int hh, int ww, PlateEllipse e) {
     }
   }
   final frac = inside / n;
-  if (frac < 0.5) return 0;
+  if (frac < kMinInside) return 0;
   return hits / inside * math.sqrt(frac);
 }
 
@@ -286,7 +343,7 @@ PlateEllipse? _regionEllipse(Uint8List comp, int compSum, int hh, int ww) {
     }
   }
   final nFit = fit.length ~/ 2;
-  if (nFit < 30 || onBorder / total > 0.35) return null;
+  if (nFit < 30 || onBorder / total > kRegionMaxBorder) return null;
   var filledSum = 0;
   for (final v in filled) {
     filledSum += v;
@@ -306,7 +363,7 @@ PlateEllipse? _regionEllipse(Uint8List comp, int compSum, int hh, int ww) {
   }
   final iou = inter / (union + 1e-6);
   final inside = emSum / (math.pi * e.a * e.b + 1e-6);
-  if (iou < kRegionIouMin || inside < 0.5) return null;
+  if (iou < kRegionIouMin || inside < kMinInside) return null;
   e.support = iou;
   e.score = iou * math.sqrt(rel) * _centrality(e, hh, ww);
   return e;
