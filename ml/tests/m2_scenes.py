@@ -4,7 +4,9 @@ import cv2
 import numpy as np
 
 
-def scene(kind="plate", tilt=40, food_frac=0.30, seed=0, size=(960, 1280), food_color=(40, 110, 190), tray=False):
+def scene(
+    kind="plate", tilt=40, food_frac=0.30, seed=0, size=(960, 1280), food_color=(40, 110, 190), tray=False, napkin=False
+):
     rng = np.random.default_rng(seed)
     H, W = size
     # ahşap masa dokusu
@@ -41,6 +43,10 @@ def scene(kind="plate", tilt=40, food_frac=0.30, seed=0, size=(960, 1280), food_
             cv2.ellipse(img, ((cx, cy), (2 * a * 0.78, 2 * b * 0.78), ang), (175, 175, 180), 4, cv2.LINE_AA)
         else:  # tabak düzlüğü (hafif kenar)
             cv2.ellipse(img, ((cx, cy), (2 * a * 0.80, 2 * b * 0.80), ang), (215, 215, 218), 2, cv2.LINE_AA)
+    if napkin:  # tabağa değen beyaz peçete (FPB'de sık): tabak konturu peçeteyle birleşir (#21)
+        nw, nh = int(0.55 * a), int(0.7 * b)
+        x0, y0 = int(cx + 0.92 * a), int(cy - nh / 2)
+        cv2.rectangle(img, (x0, y0), (x0 + nw, y0 + nh), (238, 240, 240), -1)
     # düzensiz yemek
     food = np.zeros((H, W), np.uint8)
     r = np.sqrt(food_frac) * a

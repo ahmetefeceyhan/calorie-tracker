@@ -1,6 +1,6 @@
 """M2 golden: Python ↔ Dart portu (app/lib/m2_geometry) aynı görüntüde aynı özellikleri vermeli (#30).
 
-Üretir: contracts/examples/m2_scene_{plate,bowl,none,tray}.png + contracts/examples/m2_geometry_golden.json
+Üretir: contracts/examples/m2_scene_{plate,bowl,none,tray,napkin}.png + contracts/examples/m2_geometry_golden.json
   cd ml && python tests/make_m2_golden.py
 features.py değişirse yeniden çalıştırın; tests/test_m2.py::test_golden_up_to_date eskiyse uyarır.
 """
@@ -25,6 +25,7 @@ SCENES = [
     ("bowl", "bowl", 30, 0.35, 8, False),
     ("none", "none", 0, 0.30, 9, False),
     ("tray", "plate", 25, 0.30, 10, True),  # tepsi kenarı tabak sanılmamalı (FPB, #21)
+    ("napkin", "plate", 30, 0.30, 11, "napkin"),  # tabağa değen peçete: yay parçalarından elips (FPB, #21)
 ]
 # Dart tarafı GrabCut'ın rastgele başlangıcını tohumlayamıyor (bkz. features._grabcut) → maske birkaç piksel oynar.
 TOLERANCE = {
@@ -46,8 +47,9 @@ def compute(png: Path) -> dict:
 
 def main() -> None:
     cases = []
-    for name, kind, tilt, frac, seed, tray in SCENES:
-        img, _ = scene(kind, tilt, frac, seed=seed, size=(480, 640), tray=tray)
+    for name, kind, tilt, frac, seed, extra_kind in SCENES:
+        extra = {"napkin": True} if extra_kind == "napkin" else {"tray": bool(extra_kind)}
+        img, _ = scene(kind, tilt, frac, seed=seed, size=(480, 640), **extra)
         png = EXAMPLES / f"m2_scene_{name}.png"
         cv2.imwrite(str(png), img, [cv2.IMWRITE_PNG_COMPRESSION, 9])
         cases.append({"image": png.name, "expected": compute(png)})
