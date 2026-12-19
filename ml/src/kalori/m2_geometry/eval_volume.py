@@ -114,7 +114,16 @@ def _name(k: str) -> str | None:
     return None
 
 
-def process(path: str, comps, model, cache: Path | None = None, mask_hs: tuple[float, ...] = ()) -> list[dict]:
+def process(
+    path: str,
+    comps,
+    model,
+    cache: Path | None = None,
+    mask_hs: tuple[float, ...] = (),
+    alt_depth=None,
+    alt_tag: str = "",
+) -> list[dict]:
+    """alt_depth: başka bir derinlik modeli (ör. .tflite); M2 sonuçları önbellekten, yalnız derinlik bununla."""
     fn = cache / (Path(path).stem + ".npz") if cache else None
     if fn is not None and fn.exists():
         r = _load(fn)
@@ -123,6 +132,16 @@ def process(path: str, comps, model, cache: Path | None = None, mask_hs: tuple[f
         if fn is not None:
             _save(fn, r)
     depth = None if r["depth"] is None else r["depth"].astype(np.float32)
+    if alt_depth is not None and depth is not None:
+        afn = cache / f"{Path(path).stem}.{alt_tag}.npy" if cache else None
+        if afn is not None and afn.exists():
+            depth = np.load(afn).astype(np.float32)
+        else:
+            img = cv2.imread(path)
+            h, w = depth.shape
+            depth = alt_depth(cv2.resize(img, (w, h), interpolation=cv2.INTER_AREA)).astype(np.float32)
+            if afn is not None:
+                np.save(afn, depth.astype(np.float16))
     rows = []
     for c in r["comps"]:
         row = {"row": c["row"], "bbox": c["bbox"]}
@@ -178,6 +197,7 @@ def main(argv=None) -> None:
     ap.add_argument("--min-per-class", type=int, default=6)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--fresh", action="store_true", help="önbelleği yok say ve yeniden yaz (M2 değiştiyse)")
+    ap.add_argument("--depth-model", default="", help=".tflite yolu: derinliği bu modelle hesapla (cihaz doğrulaması)")
     ap.add_argument(
         "--mask-h",
         default="",
@@ -196,19 +216,26 @@ def main(argv=None) -> None:
         df = df[df["image"].isin(keep)]
     model = _LazyModel()
     mask_hs = tuple(float(x) for x in a.mask_h.split(",") if x.strip())
+    alt, alt_tag = None, ""
+    if a.depth_model:
+        from kalori.m2_geometry.depth_scale import TFLiteDepthModel
+
+        alt, alt_tag = TFLiteDepthModel(a.depth_model), Path(a.depth_model).stem
     feats = FEATS[:-1] + [f"dm{h:g}_{b}" for h in mask_hs for b in ("area3d", "vol", "height")] + ["bbox"]
     rows, t0 = [], time.time()
     groups = list(df.groupby("image"))
     for k, (img, g) in enumerate(groups):
-        rows += process(img, [(i, (r.cx, r.cy, r.w, r.h)) for i, r in g.iterrows()], model, cache, mask_hs)
+        comps = [(i, (r.cx, r.cy, r.w, r.h)) for i, r in g.iterrows()]
+        rows += process(img, comps, model, cache, mask_hs, alt, alt_tag)
         if k % 50 == 0:
             print(f"{k}/{len(groups)}  {time.time() - t0:.0f} s", flush=True)
     d = df.join(pd.DataFrame(rows).set_index("row"), how="inner")
     d["log_g"] = np.log(d["grams"])
     s = summarize(d, a.min_per_class, feats)
     a.out.mkdir(parents=True, exist_ok=True)
-    d.to_csv(a.out / "components.csv", index=False)
-    (a.out / "results.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
+    sfx = f"_{alt_tag}" if alt_tag else ""  # .tflite ile çalıştırma temel sonuçların üzerine yazmasın
+    d.to_csv(a.out / f"components{sfx}.csv", index=False)
+    (a.out / f"results{sfx}.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), encoding="utf-8")
     md = [
         f"Bileşen: {s['n_components']}, tabağı bulunan: {s['n_with_plate']}",
         "",
@@ -217,7 +244,7 @@ def main(argv=None) -> None:
     ]
     for f, v in s["features"].items():
         md.append(f"| {f} | {v['serving_order_acc']} | {v['n_classes']} | {v['spearman_within_class_median']} |")
-    (a.out / "results.md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    (a.out / f"results{sfx}.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
     print(f"→ {a.out}")
 

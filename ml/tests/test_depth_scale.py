@@ -185,3 +185,17 @@ def test_mask_threshold_sweep_keys():
     assert {"dm0.005_log_vol_rel", "dm0.05_log_vol_rel"} <= r.keys()
     # 3 cm yüksekliğindeki yemek: eşik 0,05·26 cm = 1,3 cm'nin üstünde kalır, hacim aşağı yukarı aynı
     assert abs(r["dm0.05_log_vol_rel"] - np.log(true)) < 0.3
+
+
+def test_tflite_pre_post_roundtrip_portrait():
+    """Dikey görüntü döndürülüp modele verilir, derinlik geri döndürülür: piksel (y, x) yine (y, x)'e düşer."""
+    from kalori.m2_geometry.depth_scale import TFL_H, TFL_W, tflite_input, tflite_output
+
+    img = np.zeros((640, 480, 3), np.uint8)
+    img[50:150, 20:120] = 255  # sol üstte beyaz kare
+    x, portrait = tflite_input(img)
+    assert portrait and x.shape == (1, TFL_H, TFL_W, 3) and x.dtype == np.float32 and x.max() <= 1.0
+    fake_depth = x[0, :, :, 0]  # "derinlik" = parlaklık: geri dönüşte kare yine sol üstte olmalı
+    d = tflite_output(fake_depth, portrait, img.shape[:2])
+    assert d.shape == (640, 480)
+    assert d[100, 70] > 0.9 and d[100, 400] < 0.1 and d[600, 70] < 0.1

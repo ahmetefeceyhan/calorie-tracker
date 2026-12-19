@@ -195,3 +195,42 @@ def food_volume_features(
     for mh in mask_hs:
         out.update(stats(h_signed > mh * d, f"dm{mh:g}_"))
     return out
+
+
+TFL_H, TFL_W = 392, 518  # export_depth.py ile aynı; Dart portu da bunu kullanır
+
+
+def tflite_input(img_bgr: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Cihazdaki ön işlemenin AYNISI: dikeyse 90° saat yönünde döndür, 518×392'ye INTER_AREA, RGB, [0,1] NHWC."""
+    portrait = img_bgr.shape[0] > img_bgr.shape[1]
+    if portrait:
+        img_bgr = cv2.rotate(img_bgr, cv2.ROTATE_90_CLOCKWISE)
+    x = cv2.resize(img_bgr, (TFL_W, TFL_H), interpolation=cv2.INTER_AREA)
+    x = cv2.cvtColor(x, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
+    return x[None], portrait
+
+
+def tflite_output(depth: np.ndarray, portrait: bool, size_hw: tuple[int, int]) -> np.ndarray:
+    """(392, 518) derinlik → (dikeyse geri döndür) → görüntü boyutuna INTER_LINEAR."""
+    d = depth.reshape(TFL_H, TFL_W).astype(np.float32)
+    if portrait:
+        d = cv2.rotate(d, cv2.ROTATE_90_COUNTERCLOCKWISE)
+    return cv2.resize(d, (size_hw[1], size_hw[0]), interpolation=cv2.INTER_LINEAR)
+
+
+class TFLiteDepthModel:
+    """Cihazdaki modelin Python karşılığı (ai-edge-litert). DepthModel ile aynı arayüz: BGR → derinlik (metre)."""
+
+    def __init__(self, path: str | Path, threads: int = 4):
+        from ai_edge_litert.interpreter import Interpreter
+
+        self.it = Interpreter(model_path=str(path), num_threads=threads)
+        self.it.allocate_tensors()
+        self.inp = self.it.get_input_details()[0]["index"]
+        self.out = self.it.get_output_details()[0]["index"]
+
+    def __call__(self, img_bgr: np.ndarray) -> np.ndarray:
+        x, portrait = tflite_input(img_bgr)
+        self.it.set_tensor(self.inp, x)
+        self.it.invoke()
+        return tflite_output(self.it.get_tensor(self.out), portrait, img_bgr.shape[:2])
