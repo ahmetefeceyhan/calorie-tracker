@@ -66,10 +66,14 @@ class PersonalGramModel:
         noise_var=0.04,
         noise_var_weighed=0.005,
         weak_label_var=0.16,
+        class_var_base=0.18,
     ):
         self.priors = priors
         self.C = len(priors)
-        cov = np.diag([prior_var_user] + [prior_var_user_class] * self.C)
+        # Öncülü geniş sınıfta belirsizliğin fazlası "bu kullanıcının bu sınıftaki sapması" sayılır: bilgi az olduğu
+        # için etiketler orayı daha hızlı düzeltir. Dar (veriye dayanan) sınıflarda taban değer kalır.
+        per_class = [max(prior_var_user_class, p.var - class_var_base) for p in priors]
+        cov = np.diag([prior_var_user, *per_class])
         self.user = BayesLinear(np.zeros(self.C + 1), cov)
         self.noise = {"slider_moved": noise_var, "weighed": noise_var_weighed, "slider_untouched": weak_label_var}
         self.n_labels = np.zeros(self.C, dtype=int)
