@@ -12,7 +12,7 @@ cig_kofte: {grams: 150, basis: assumption, note: "bir porsiyon 6-8 sıkım x yak
 enginar: {grams: 150, basis: assumption, note: "bir çanak enginar ve iç sebzesi"}
 hamsi: {grams: 150, basis: assumption, note: "OMÜ pişmiş balık fileto 110-130 g; hamsi tava tabağı daha dolu"}
 hunkar_begendi: {grams: 250, basis: assumption, note: "lokanta menüsü: 180 g beğendi + 70 g et"}
-icli_kofte: {grams: 160, basis: assumption, note: "2 adet x yaklaşık 80 g"}
+icli_kofte: {grams: 140, basis: assumption, note: "2 adet x yaklaşık 70 g"}
 ispanak: {grams: 200, basis: assumption, note: "bir sebze yemeği kepçesi/tabağı"}
 karniyarik: {grams: 250, basis: assumption, note: "lokanta menüsü: porsiyon yaklaşık 250 g"}
 kisir: {grams: 150, basis: assumption, note: "OMÜ bulgur çiğ 50-60 g; sebzeyle yaklaşık 150 g"}
