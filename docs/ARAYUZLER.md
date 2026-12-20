@@ -43,25 +43,36 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   Embedding'ler B'nin M1 modeliyle çıkarılır (`ml/src/kalori/m1_recognition`). B'nin son modeli gelene kadar
   hazır SigLIP2-base embedding'leri kullanılır, son model gelince PCA ve öncül yeniden fit edilir.
   Boyut `ml/configs/m3.yaml: pca_dim`. Çıktı: `app/assets/models/m3_pca.json` (ortalama + bileşenler).
-- **Kesin tanım** (11 boyut, `pca_dim = 8`):
-  `x = [plate_found, plate_found ? log(A) − ref : 0, container == bowl, embedding_pca[0..7]]`
+- **Kesin tanım** (14 boyut, `pca_dim = 8`; #35 hacim alanları 11 boyutlu eski vektörün SONUNA eklendi, ilk 11 indeks aynı):
+  `x = [plate_found, plate_found ? log(A) − ref : 0, container == bowl, embedding_pca[0..7],
+  volume_found, volume_found ? log_volume_ratio − ref_v : 0, volume_found ? depth_log_area_ratio − ref_d : 0]`
   - `log(A) = log_area_ratio + 2·log(plate_diameter_cm) + log(π/4)` (A = yemek alanı, cm²).
   - `ref`: tek global sabit, öncülün fit edildiği tüm eğitim verisinin ortalama `log(A)` değeri; `m3_priors.json`'da durur.
+  - `volume_found = plate_found ∧ iki alan da null değil ve sonlu` (NaN/inf = eksik; Dart portu da aynısını yapar). Biri eksikse üç terim de 0
+    (B'nin #35 notu: eksik değer 0 + "var mı" bayrağı). Bu iki alan ölçekten bağımsızdır; `plate_diameter_cm` onlara girmez.
+  - `ref_v`, `ref_d`: eğitimde hacmi olan satırların ortalaması; `m3_priors.json: log_volume_ref`, `depth_log_area_ref`.
   - Sınıf farkları `x`'te değil, sınıf başına sabit terimde (`μ_c`) kalır.
 - Python'da `x`'i üreten tek bir fonksiyon olur; Dart portu aynı sayıları üretir (golden test, `contracts/examples/`).
 - PCA izdüşümü: `pca[i] = components[i] · (embedding − mean)`. Python: `kalori.m3_personal.features.build_x`.
 
 ### Genel öncül asset'leri (sahibi C, #16)
 - `app/assets/models/m3_priors.json`: `version`, `pca_version`, `attribution`, `feature_names`, `log_area_ref`,
-  `classes[]` (`class_id`, `name`, `mu`, `beta[11]`, `var`, `typical_g`, `origin` = fpb | n5k | portion,
+  `log_volume_ref`, `depth_log_area_ref`, `classes[]` (`class_id`, `name`, `mu`, `beta[14]`, `var`, `typical_g`, `origin` = fpb | n5k | portion,
   `n_portions`). `log g = mu + beta·x`, artık varyansı `var`.
 - `app/assets/models/m3_pca.json`: `version`, `attribution`, `embedding_model`, `mean[768]`, `components[8][768]`.
   Embedding modeli (`m1_meta.json: model_id`) değişirse yeniden fit edilir: `python -m kalori.m3_personal.prior_fit`.
 - **Kaynak ve lisans:** öncül Food Portion Benchmark (ISSAI, CC BY-NC 4.0) ve Nutrition5k (Google, CC BY 4.0)
   verisinden, PCA Food Portion Benchmark ve TurkishFoods-25 (Apache-2.0) görüntülerinden türetildi.
   **Ticari kullanıma kapalı**; ticari dağıtım olursa FPB'siz yeniden üretilmeli.
+  Hacim özellikleri için FPB görüntüleri `depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf` ile işlendi (yalnız
+  eğitim verisi üretmek için; model dağıtılmıyor). Lisansı: yukarı akış README'si "Small = Apache-2.0" diyor, ama bu
+  metric checkpoint'in model kartında lisans alanı **yok** ve Hypersim eğitim verisinin lisansı doğrulanmadı.
 - **Veri bölmesi:** öncül ve PCA, FPB tabaklarının %30'unu (`dish_holdout_share`) görmeden fit edilir; simülasyon
   ve değerlendirme yalnız bu tabakları kullanır (`m3_personal/datasets.py: fit_dishes / holdout_dishes`).
+- **Hacim özellikleri (G-006) sonucu:** FPB eğitiminde tabağı bulunan 368 satırın 314'ünde hacim alanları hesaplandı
+  (tabak bulunmayan 1001 satırda yok). Porsiyon bazlı CV log-gram RMSE: β=0 0,634; yalnız hacim 0,632; geometri+hacim
+  0,631; tümü (PCA dahil) 0,609. Fark gürültü içinde ve eğimler ~0 olduğu için **β=0 kaldı**; `x` 14 boyutlu, hacim
+  terimleri hazır. Python tarafı HF modeli, telefon .tflite (dyn8) kullanır; fark ölçülmeli.
 - **Geçici durum:** Geometri ve PCA katsayıları şu an 0. B'nin tabak bulma iyileştirmesi ve #35 (derinlikten çap)
   gelince FPB ile yeniden fit edilecek; #40'taki tartılı telefon fotoğrafları ek doğrulama olacak. PCA FPB içinde
   hatayı az azaltıyor (porsiyon bazlı CV, log-gram RMSE 0,634 → 0,612) ama farklı tarzdaki fotoğraflarda tahmini

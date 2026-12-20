@@ -23,6 +23,7 @@ from kalori.m2_geometry.eval_fpb import _process
 from kalori.m3_personal.class_map import CONFIG as CLASS_MAP
 from kalori.m3_personal.class_map import ClassSource
 from kalori.m3_personal.datasets import clean_fpb, dish_totals, fit_dishes
+from kalori.m3_personal.volume import volume_features
 
 RAW = Path(__file__).resolve().parents[4] / "data" / "raw"
 MODEL = RAW / "models" / "m1_dyn8.tflite"
@@ -36,6 +37,7 @@ CACHE_INPUTS = (
     _KALORI / "data" / "fpb.py",
     _KALORI / "data" / "nutrition5k.py",
     _KALORI / "m3_personal" / "datasets.py",
+    _KALORI / "m3_personal" / "volume.py",
     Path(__file__).resolve(),
 )
 MODEL_ID = "siglip2-base-tf25-finetune-u4-dyn8"
@@ -115,7 +117,13 @@ def _geometry_rows(df: pd.DataFrame, workers: int) -> dict[int, dict]:
             "container": row["container"] if found else "none",
             "log_area_ratio": float(ratio) if found else None,
             "plate_diameter_cm": DEFAULT_PLATE_CM,
+            "log_volume_ratio": None,
+            "depth_log_area_ratio": None,
         }
+    # #35: telefonun üreteceği hacim alanları (B'nin M2 kodu + HF derinlik modeli); yalnız tabağı bulunan satırlarda
+    volume = volume_features(df, {i for i, g in out.items() if g["plate_found"]})
+    for i, values in volume.items():
+        out[i].update(values)
     return out
 
 
