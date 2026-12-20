@@ -60,6 +60,8 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
 - **Kaynak ve lisans:** öncül Food Portion Benchmark (ISSAI, CC BY-NC 4.0) ve Nutrition5k (Google, CC BY 4.0)
   verisinden, PCA Food Portion Benchmark ve TurkishFoods-25 (Apache-2.0) görüntülerinden türetildi.
   **Ticari kullanıma kapalı**; ticari dağıtım olursa FPB'siz yeniden üretilmeli.
+- **Veri bölmesi:** öncül ve PCA, FPB tabaklarının %30'unu (`dish_holdout_share`) görmeden fit edilir; simülasyon
+  ve değerlendirme yalnız bu tabakları kullanır (`m3_personal/datasets.py: fit_dishes / holdout_dishes`).
 - **Geçici durum:** Geometri ve PCA katsayıları şu an 0. B'nin tabak bulma iyileştirmesi ve #35 (derinlikten çap)
   gelince FPB ile yeniden fit edilecek; #40'taki tartılı telefon fotoğrafları ek doğrulama olacak. PCA FPB içinde
   hatayı az azaltıyor (porsiyon bazlı CV, log-gram RMSE 0,634 → 0,612) ama farklı tarzdaki fotoğraflarda tahmini

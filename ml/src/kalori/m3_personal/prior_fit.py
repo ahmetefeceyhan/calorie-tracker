@@ -32,6 +32,7 @@ import numpy as np
 import yaml
 
 from kalori.m3_personal.class_map import ClassSource, load_class_map
+from kalori.m3_personal.datasets import HOLDOUT_SHARE
 from kalori.m3_personal.features import FEATURE_NAMES, PCA_DIM, build_x, log_area_cm2
 
 REPO = Path(__file__).resolve().parents[4]
@@ -236,6 +237,7 @@ def build_assets(data, active: tuple[str, ...] = (), out: Path = ASSETS) -> None
     body = {
         "feature_names": FEATURE_NAMES,
         "active_features": list(active),
+        "dish_holdout_share": HOLDOUT_SHARE,
         "log_area_ref": round(ref, 6),
         "classes": [
             {
