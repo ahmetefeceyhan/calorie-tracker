@@ -44,8 +44,7 @@ def test_users_are_reproducible_and_differ_from_each_other():
 def test_meals_come_from_the_pool_and_follow_the_users_habit():
     big = VirtualUser(portion_bias=0.5, favourites=(1,), seed=1)
     small = VirtualUser(portion_bias=-0.5, favourites=(1,), seed=1)
-    images = pool() * 20  # alışkanlık, görüntüler tükenmeden önceki seçimlerde görünür
-    big_meals, small_meals = meal_stream(big, images, 20), meal_stream(small, images, 20)
+    big_meals, small_meals = meal_stream(big, pool(), 200), meal_stream(small, pool(), 200)
     assert {m.class_id for m in big_meals} == {1}
     assert {m.grams for m in big_meals} <= {100.0, 150.0, 220.0, 330.0}
     assert np.mean([m.grams for m in big_meals]) > 1.3 * np.mean([m.grams for m in small_meals])
@@ -73,11 +72,20 @@ def test_pool_assigns_fpb_rows_to_turkish_class_ids():
     assert [(p.class_id, p.grams) for p in pool_from_rows(rows, table)] == [(1, 200.0), (2, 200.0)]
 
 
-def test_an_image_is_not_repeated_until_the_class_is_used_up():
-    images = [Portion(0, g, GEOMETRY, np.full(4, i)) for i, g in enumerate((100.0, 100.0, 150.0, 220.0, 330.0))]
-    meals = meal_stream(VirtualUser(favourites=(0,), seed=2), images, 12)
-    seen = [int(m.embedding[0]) for m in meals]
-    assert sorted(seen[:5]) == sorted(seen[5:10]) == [0, 1, 2, 3, 4]
+def test_an_image_is_not_repeated_until_its_portion_is_used_up():
+    images = [Portion(0, g, GEOMETRY, np.full(4, i)) for i, g in enumerate((100.0, 100.0, 100.0, 300.0, 300.0))]
+    meals = meal_stream(VirtualUser(favourites=(0,), seed=2), images, 60)
+    for grams, ids in ((100.0, [0, 1, 2]), (300.0, [3, 4])):
+        seen = [int(m.embedding[0]) for m in meals if m.grams == grams]
+        assert len(seen) >= 2 * len(ids)
+        assert all(sorted(seen[i : i + len(ids)]) == ids for i in range(0, len(seen) - len(ids) + 1, len(ids)))
+
+
+def test_the_habit_does_not_fade_as_images_run_out():
+    big = VirtualUser(portion_bias=0.6, favourites=(1,), seed=1)
+    meals = meal_stream(big, pool(), 400)
+    early, late = (np.mean([np.log(m.grams) for m in part]) for part in (meals[:100], meals[-100:]))
+    assert late == pytest.approx(early, abs=0.08)
 
 
 def test_labels_depend_on_the_meal_not_on_how_often_label_was_called():

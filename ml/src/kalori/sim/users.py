@@ -7,7 +7,7 @@ Her öğün havuzdaki GERÇEK bir porsiyondur (FPB'de tartılmış, bkz. sim/poo
   - etiketleme davranışı: anchoring α, slider gürültüsü, tartma ve slider'a dokunmama olasılıkları,
   - tabak çapı hatası (plate_bias): tabağı varsayılandan büyükse aynı yemek karede daha küçük bir oran kaplar.
 
-Bir sınıfın görüntüleri tükenmeden aynı görüntü yeniden gelmez (yoksa k-NN cevabı kendi geçmişinde bulur).
+Bir porsiyonun görüntüleri tükenmeden aynı görüntü yeniden gelmez (yoksa k-NN cevabı kendi geçmişinde bulur).
 Aynı GRAM değeri yine de tekrar eder (sınıf başına 3-6 tartılmış porsiyon var): bu havuzun sınırıdır.
 
 Anchoring: girilen = α · gösterilen + (1-α) · gerçek + gürültü   (log-gram uzayında)
@@ -103,20 +103,18 @@ def meal_stream(user: VirtualUser, pool: Sequence[Portion], n: int) -> list[Port
     if not user.favourites or missing:
         raise ValueError(f"havuzda bu sınıflardan porsiyon yok: {missing or 'favori yok'}")
     rng = np.random.default_rng([user.seed, _MEALS])
-    used = {c: np.zeros(len(portions), dtype=bool) for c, portions in by_class.items()}
+    unused: dict[tuple[int, float], list[Portion]] = {}
     meals = []
     for _ in range(n):
         class_id = int(rng.choice(user.favourites))
-        portions = by_class[class_id]
-        log_g = np.log([p.grams for p in portions])
-        # porsiyon ağırlığı başına eşit olasılık: çok açıdan çekilmiş porsiyon daha sık seçilmesin
-        _, inverse, counts = np.unique(log_g, return_inverse=True, return_counts=True)
+        grams = np.array(sorted({p.grams for p in by_class[class_id]}))
+        log_g = np.log(grams)
+        # Önce porsiyon (gram) seçilir; kaç açıdan çekildiği olasılığı etkilemez ve alışkanlık zamanla solmaz.
         habit = log_g.mean() + user.portion_bias + user.class_bias.get(class_id, 0.0)
-        weight = np.exp(-((log_g - habit) ** 2) / (2 * CHOICE_WIDTH**2)) / counts[inverse]
-        if used[class_id].all():
-            used[class_id][:] = False
-        weight = np.where(used[class_id], 0.0, weight + 1e-12)
-        picked = int(rng.choice(len(portions), p=weight / weight.sum()))
-        used[class_id][picked] = True
-        meals.append(_on_plate(portions[picked], user.plate_bias))
+        weight = np.exp(-((log_g - habit) ** 2) / (2 * CHOICE_WIDTH**2)) + 1e-12
+        chosen = float(rng.choice(grams, p=weight / weight.sum()))
+        images = unused.get((class_id, chosen)) or [p for p in by_class[class_id] if p.grams == chosen]
+        picked = int(rng.integers(len(images)))
+        unused[class_id, chosen] = images[:picked] + images[picked + 1 :]
+        meals.append(_on_plate(images[picked], user.plate_bias))
     return meals
