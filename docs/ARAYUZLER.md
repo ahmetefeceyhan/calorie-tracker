@@ -119,6 +119,19 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   β ≠ 0, 8 adım). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
   1e-9 içinde üretir. Öncül/PCA ya da model formülü değişince: `python -m kalori.m3_personal.make_model_golden`.
 
+### M4 — `LinTSPolicy` (Dart, `app/lib/m4_policy/bandit.dart`)
+- `QuestionPolicy`'yi uygular; ilk `warmup` (10) güncellemeye kadar `rulePolicy` (eşikler `m4.yaml: rules`), sonra
+  lineer Thompson sampling. `lastSource` son kararın kaynağı (`rules`/`bandit`) → `policy_decision.source`.
+  `decide` öğrenmez; `reward(action, ctx, r)` yalnız `r` ve bağlam sonluysa günceller (aksi `ArgumentError`).
+- `r`, `policyReward(...)` ile hesaplanır; `logErr` cihazda GÖZLENEN hatadır (`logError(servedG, tahmin)`), gerçek
+  gram bilinmez (bkz. BEYIN K-074 bulgusu: tahmini kabul eden `quick_log` ödülde hatasız görünür).
+- Durum: `{type: 'm4_bandit', version: 1, lam, t, actions: {<eylem>: {B: 6x6, f: 6}}}`. `restore` sürüm/tür/sayaç/boyut/
+  sonluluk/simetri/pozitif tanımlılık ve `lam` uyumsuzluğunda (öncül değişti) atmadan sıfırlar; `t` JSON'da `3.0`
+  gelse de tam sayı değerliyse kabul edilir. `decide` sonlu olmayan bağlamda ya da sayısal olarak bozulmuş B'de kurala düşer. `RulePolicy`'nin yerine geçmek A'nın kararı
+  (`bootstrap.dart`); portta değişiklik yok.
+- Golden: `app/test/m4_policy/m4_bandit_golden.json` (aynı standart normaller + güncellemelerle aynı eylem dizisi, B/f
+  1e-9 içinde). Değişince: `python -m kalori.m4_policy.make_bandit_golden`.
+
 ### Kalıcılık (`toJson` / `restore`)
 - `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,
   sayaçlar). Genel öncül ve PCA asset'ten yüklenir, JSON'a girmez.
