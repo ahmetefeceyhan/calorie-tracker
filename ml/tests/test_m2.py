@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 
 from kalori.contracts import validate
-from kalori.m2_geometry.features import extract, main
+from kalori.m2_geometry.features import extract, extract_plates, main, plate_box, select_plates
 
 sys.path.insert(0, str(Path(__file__).parent))
-from m2_scenes import scene  # noqa: E402
+from m2_scenes import multi_scene, scene  # noqa: E402
 
 
 def test_synthetic_plate_simple():
@@ -97,3 +97,59 @@ def test_golden_up_to_date():
         if exp["plate_found"]:
             assert got["tilt_deg"] == pytest.approx(exp["tilt_deg"], abs=tol["tilt_deg"])
             assert got["log_area_ratio"] == pytest.approx(exp["log_area_ratio"], abs=tol["log_area_ratio"])
+        assert len(got["plates"]) == len(exp["plates"]), case["image"]
+
+
+# --- #36 çoklu kap
+
+
+@pytest.mark.parametrize("n,tilt", [(2, 0), (2, 40), (3, 30)])
+def test_multi_plates_found_separately(n, tilt):
+    img, gts = multi_scene(n, tilt)
+    ps = extract_plates(img)
+    assert len(ps) == n
+    for g in gts:  # her gerçek kap tam bir seçilen kaba düşer, alan oranı yakın
+        hit = [p for p in ps if abs(p["ellipse"]["cx"] - g["cx"]) < 20 and abs(p["ellipse"]["cy"] - g["cy"]) < 20]
+        assert len(hit) == 1
+        assert hit[0]["container"] == g["kind"]
+        assert abs(hit[0]["log_area_ratio"] - g["log_area_ratio"]) < 0.15
+        x0, y0, x1, y1 = hit[0]["box"]
+        assert x0 < g["cx"] < x1 and y0 < g["cy"] < y1
+
+
+@pytest.mark.parametrize("kw", [{}, {"tray": True}, {"napkin": True}, {"kind": "bowl"}])
+def test_single_plate_scenes_stay_single(kw):
+    img, _ = scene(**kw)
+    ps = extract_plates(img)
+    assert len(ps) == 1
+    f = extract(img)
+    assert ps[0]["ellipse"]["cx"] == pytest.approx(f["ellipse"]["cx"])
+    assert ps[0]["log_area_ratio"] == pytest.approx(f["log_area_ratio"], abs=0.05)
+
+
+def test_no_plate_gives_empty_list():
+    img, _ = scene("none")
+    assert extract_plates(img) == []
+
+
+def test_select_plates_drops_nested_and_small():
+    from kalori.m2_geometry.features import Ellipse
+
+    def e(cx, cy, a, score):
+        return Ellipse(cx, cy, a, a, 0.0, score=score, _w=a, _h=a)
+
+    big, inner, other, tiny, weak = (
+        e(100, 100, 50, 1.0),
+        e(102, 100, 38, 0.9),
+        e(300, 100, 45, 0.8),
+        e(500, 100, 10, 0.9),
+        e(700, 100, 50, 0.3),
+    )
+    assert select_plates([big, inner, other, tiny, weak]) == [big, other]
+
+
+def test_plate_box_clipped_and_covers_ellipse():
+    from kalori.m2_geometry.features import Ellipse
+
+    x0, y0, x1, y1 = plate_box(Ellipse(20, 50, 40, 20, 0.0, _w=40, _h=20), 100, 200)
+    assert (x0, y0) == (0, 23) and x1 >= 66 and y1 <= 100

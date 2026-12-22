@@ -119,20 +119,24 @@ void main() {
       return [];
     }
 
-    Future<void> tapDownload(WidgetTester tester) async {
+    /// Gerçek dosya işlemleri sahte zamanda ilerlemez: gerçek zamanda bekleyip kare çiz. Sabit süre yerine [until]
+    /// sağlanana kadar (en fazla ~5 sn): tüm testler birlikte koşarken Windows'ta indirme daha uzun sürebiliyor.
+    Future<void> tapDownload(WidgetTester tester, bool Function() until) async {
       await tester.tap(find.byKey(ModelDownloadScreen.downloadKey));
-      // Gerçek dosya işlemleri sahte zamanda ilerlemez: gerçek zamanda bekleyip kare çiz, birkaç tur.
-      for (var i = 0; i < 30; i++) {
+      for (var i = 0; i < 250 && !until(); i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();
       }
     }
 
+    bool shown(String text, {bool contains = false}) =>
+        (contains ? find.textContaining(text) : find.text(text)).evaluate().isNotEmpty;
+
     testWidgets('indir → hepsi hazır → onDone', (tester) async {
       var done = 0;
       await open(tester, [_spec('m1'), _spec('llm', required: false)], _server(), () => done++);
       expect(find.byKey(ModelDownloadScreen.continueKey), findsNothing, reason: 'zorunlu model inmeden devam yok');
-      await tapDownload(tester);
+      await tapDownload(tester, () => done == 1);
       expect(done, 1);
     });
 
@@ -140,7 +144,7 @@ void main() {
       var done = 0;
       final log = <String>[];
       await open(tester, [_spec('llm', required: false), _spec('m1')], _server(fail: {'llm'}, log: log), () => done++);
-      await tapDownload(tester);
+      await tapDownload(tester, () => shown('Yeniden dene'));
       expect(log, ['m1', 'llm'], reason: 'zorunlu model önce');
       expect(done, 0);
       expect(find.text('Yeniden dene'), findsOneWidget);
@@ -151,7 +155,7 @@ void main() {
 
     testWidgets('zorunlu model bozuksa devam edilemez', (tester) async {
       await open(tester, [_spec('m1')], _server(corrupt: {'m1'}), () {});
-      await tapDownload(tester);
+      await tapDownload(tester, () => shown('Yeniden dene'));
       expect(find.textContaining('doğrulanamadı'), findsOneWidget);
       expect(find.byKey(ModelDownloadScreen.continueKey), findsNothing);
       expect(find.text('Yeniden dene'), findsOneWidget);
