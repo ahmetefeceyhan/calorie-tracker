@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'core/fakes.dart';
+import 'core/ports.dart';
 import 'core/services.dart';
 import 'data/app_settings.dart';
 import 'data/db.dart';
@@ -20,7 +21,8 @@ export 'core/services.dart';
 /// Şu an: M4 kural politikası gerçek, diğerleri sahte.
 ///
 /// [meals] ve [states] verilmezse bellekte tutulur (testler). Uygulama [openStorage] ile SQLite'ı verir.
-Future<AppServices> bootstrap({MealRepository? meals, ModelStateStore? states}) async {
+/// [splitter] (#36) verilirse birden çok kaplı fotoğraflar kap kap kaydedilir; uygulama `OpenCvPlateSplitter` verir.
+Future<AppServices> bootstrap({MealRepository? meals, ModelStateStore? states, PlateSplitter? splitter}) async {
   final services = AppServices(
     classifier: const FakeFoodClassifier(), // M1 (B) hazır olunca: LiteRT sınıflandırıcı
     geometry: const FakeGeometryEstimator(), // M2 (B) hazır olunca: opencv_dart geometri
@@ -30,6 +32,7 @@ Future<AppServices> bootstrap({MealRepository? meals, ModelStateStore? states}) 
     meals: meals ?? InMemoryMealRepository(),
     states: states ?? InMemoryModelStateStore(),
     settings: AppSettings(),
+    splitter: splitter,
   );
   await services.classifier.load();
   await services.nutrition.load();

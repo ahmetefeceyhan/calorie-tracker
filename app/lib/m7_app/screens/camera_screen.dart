@@ -33,8 +33,9 @@ class _CameraScreenState extends State<CameraScreen> {
     try {
       final path = await widget.capture.capture(origin);
       if (path == null) return; // kullanıcı kameradan/galeriden vazgeçti
-      final meal = await widget.flow.run(path);
-      messenger.showSnackBar(SnackBar(content: Text(meal == null ? 'Kaydedilmedi.' : _summary(meal))));
+      final meals = await widget.flow.runPhoto(path);
+      final text = meals.isEmpty ? 'Kaydedilmedi.' : meals.map(_summary).join('\n');
+      messenger.showSnackBar(SnackBar(content: Text(text)));
     } on Exception catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Bir sorun oldu: $e')));
     } finally {

@@ -21,6 +21,9 @@ class AppServices {
   /// Canlı ayarlar; değiştirince [saveSettings].
   final AppSettings settings;
 
+  /// #36: birden çok kap varsa fotoğrafı böler; null → her fotoğraf tek öğün.
+  final PlateSplitter? splitter;
+
   const AppServices({
     required this.classifier,
     required this.geometry,
@@ -30,6 +33,7 @@ class AppServices {
     required this.meals,
     required this.states,
     required this.settings,
+    this.splitter,
   });
 
   /// M3 ve M4'ün kullanıcı durumunu depoya yazar. Her `update_personal_model`'den sonra çağrılır.

@@ -161,6 +161,34 @@ Uygulamada `OpenCvGeometryEstimator(depthModelPath: …)` derinliği tabak bulun
 bağlı `log_volume_ratio` (= derinlik maskesiyle hacim / çap³, log) ve `depth_log_area_ratio` alanlarını doldurur;
 model yoksa ya da hata verirse bu alanlar null kalır, geri kalan geometri değişmez.
 
+### Çoklu kap (#36)
+
+Bir fotoğrafta birden çok kap (ör. çorba + pilav + salata) olduğunda her kap ayrı ele alınır: tabak adayları puana
+göre sıralanır, ilki her zaman tek tabaklı akışın tabağıdır; ek bir aday, puanı en iyinin en az yarısı ve alanı en az
+%15'i ise ve seçilenlerle iç içe değilse (merkezi diğerinin içinde değil; kasenin iç çeperi böyle elenir) alınır, en
+fazla 4 kap (`select_plates`). Her kap için kırpma kutusu (M1'e ayrı ayrı verilir), kap türü, alan oranı ve eğim
+hesaplanır (`extract_plates`; Dart: `extractPlates`, golden'da üç kaplı sahne).
+
+Sentetik sahnelerde (2–3 kap, 0°–45° eğim) her kap bulunuyor, kap türü doğru, alan oranı gerçeğe ±0,02; tek tabaklı
+sahnelerde (tepsi, peçete dahil) fazladan kap çıkmıyor. FPB val'de (2351 görüntü, 5723 bileşen; 1617 görüntüde birden
+çok bileşen), bileşenin kutusu seçilen bir kabın içine düşüyorsa "kapsanmış" sayılarak (`eval_multi.py`):
+
+| Seçim | Bileşen kapsanan | Çok bileşenli görüntüde kapsanan | ≥2 ayrı kap bulunan çok bileşenli görüntü | Kap | Boş kap |
+|---|---|---|---|---|---|
+| Tek (önceki akış) | 0,168 | 0,138 | 0,000 | 1338 | 450 |
+| **Çoklu** | **0,199** | **0,172** | **0,069** | 1649 | 599 |
+| Tüm adaylar (üst sınır) | 0,228 | 0,202 | 0,118 | 3306 | 2100 |
+
+Çoklu seçim kapsamayı %18 artırıyor ve tüm adayların getirebileceği kazancın yarısını, onların eklediği yanlış kapların
+yalnız onda biriyle alıyor (eklenen 311 kabın ~%48'i boş). Mutlak düzey düşük: FPB'nin çok yemekli görüntüleri çoğunlukla
+yandan çekilmiş tepsiler ve kare tabaklar; ikisinde de tabak bulunamıyor (bkz. Sınırlılıklar). Tek kapta birden çok yemek
+(aynı tabakta pilav + et) ayrılmıyor.
+
+Uygulamada (`OpenCvPlateSplitter`, `MealFlow.runPhoto`): fotoğrafta en az iki ayrı kap varsa kullanıcıya "N ayrı kap
+buldum, her birini ayrı öğün olarak kaydedeyim mi?" diye sorulur. Evet derse her kap kırpılıp ayrı bir fotoğraf olarak
+ajandan geçer (M1 → M2 → M3 → soru → kayıt); kırpmada o kap baskın olduğu için tek tabaklı akış değişmeden çalışır.
+Hayır derse fotoğraf tek öğün olarak işlenir. Bir kapta vazgeçilirse öncekiler kayıtlı kalır.
+
 ## Sınırlılıklar
 
 - Tabak dairesel ve tek renkli varsayılıyor; kare, desenli veya çok renkli tabaklarda kenar ve renk referansı bozulabilir.
@@ -170,4 +198,4 @@ model yoksa ya da hata verirse bu alanlar null kalır, geri kalan geometri deği
 - Yandan çekimde tabak bulunamıyor; uygulama kullanıcıyı üstten ya da hafif eğik çekmeye yönlendirmeli.
 - Tabak çapı varsayılan 26 cm ya da kullanıcı ayarı; derinlikten çap tahmini denendi, masa üstünde güvenilir değil (#35).
 - Derinlik modeli telefona 28 MB ek indirme ve fotoğraf başına birkaç yüz ms getirir (masaüstünde 315 ms; telefon: #5).
-- Görüntüde tek tabak/tek yemek varsayılıyor; çoklu yemek stretch hedefi (#36).
+- Birden çok kap ayrılıyor (#36), ama aynı kaptaki birden çok yemek ayrılmıyor; kare tabaklar bulunmuyor.
