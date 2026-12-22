@@ -111,13 +111,26 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   (`PersonalGramModel`, `M3Assets`, `PersonalPortionModel implements PortionModel`).
 - Bağlama (A, `bootstrap.dart`): `portion: await PersonalPortionModel.load()` (asset'ler `assets/models/m3_priors.json` ve
   `m3_pca.json`; `read:` verilerek test edilebilir). Açılışta `restore(state)`, her `update`'ten sonra `toJson()`.
-- Durum JSON'u: `{type: "m3_personal", version: 1, priors_version, pca_version, lam, eta, n_labels}`. Sürüm, öncül ya da
-  PCA farkı, bozuk/tekil matris, negatif sayaç, boyut uyuşmazlığı → hata fırlatmadan sıfırlanır.
+- Durum JSON'u: `{type: "m3_personal", version: 2, priors_version, pca_version, lam, eta, n_labels, memory}`. Sürüm
+  (v1 dahil), öncül ya da PCA farkı, bozuk/tekil matris, negatif sayaç, boyut uyuşmazlığı, bozuk k-NN belleği
+  (NaN, sıfır embedding, tutarsız boyut, bilinmeyen sınıf) → hata fırlatmadan HEPSİ sıfırlanır.
 - `x` sonlu değilse `update` `ArgumentError` fırlatır; tabak bulundu ama `log_area_ratio` ya da çap sonlu/pozitif değilse
-  tabak bulunmamış sayılır (Python `build_x` ile aynı). `posterior.slider_start = posterior`, `knn_mean_g = null`
-  (k-NN #25'te eklenecek).
+  tabak bulunmamış sayılır (Python `build_x` ile aynı). `posterior.slider_start = posterior`.
+- **k-NN (#25):** `app/lib/m3_personal/knn.dart` (Python: `knn.py`, `model.py`). Kullanıcının aynı sınıftaki geçmiş
+  öğünleri ham embedding (kosinüs) + log alan oranıyla eşleşir (k=3, alan ağırlığı 2; alan düzeltmesi ±0,7 log ile
+  sınırlı, sahte tabak tespiti tahmini patlatmasın; tabaksız komşu `MISSING_AREA_GAP` kadar uzak). Posterior
+  ortalaması Bayes ile k-NN'in ters-varyans birleşimidir (`combine`), aralık (`log_std`) Bayes'ten gelir;
+  `knn_mean_g` komşu varsa dolu. Belleğe yalnız `slider_moved` ve `weighed` girer (`slider_untouched` kendi
+  tahminimizin yankısı), sınıf başına en fazla 20 kayıt. Tahmin için tabak alanı: `plate_found` ve `log_area_ratio`
+  sonluysa o, değilse yok (`build_x`'in `plate_found` kuralıyla aynı: çap da sonlu ve pozitif olmalı).
+  Sorgu embedding'i geçersiz (sıfır, NaN) ya da boyutu bellektekinden farklıysa komşu yok sayılır (`knn_mean_g = null`);
+  `update` bozuk embedding/alan/gramı Bayes'i de güncellemeden reddeder (`ArgumentError`, atomik).
+- **Durum boyutu (A için):** k-NN satırı 768 sayıdır. Embedding 5 ondalığa yuvarlanır (≈6 KB/satır) ve sınıf başına en
+  fazla 20 kayıt tutulur: tipik kullanıcıda (≈8 sınıf) ≲1 MB, en kötü durumda (25 sınıf) ≈3 MB `m3_state` JSON'u.
+  Her `update`'ten sonra yazıldığı için ağır bulunursa sınır (`defaultMaxPerClass`) düşürülür; Python `MAX_PER_CLASS`
+  ile birlikte değişmeli. `restore`, bellek boyutu PCA'nın beklediği embedding boyutuna uymuyorsa her şeyi sıfırlar.
 - Golden: `ml/src/kalori/m3_personal/make_model_golden.py` → `app/test/m3_personal/m3_model_golden.json` (sentetik öncül,
-  β ≠ 0, 8 adım). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
+  β ≠ 0, k-NN'li 16 adım). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
   1e-9 içinde üretir. Öncül/PCA ya da model formülü değişince: `python -m kalori.m3_personal.make_model_golden`.
 
 ### M4 — `LinTSPolicy` (Dart, `app/lib/m4_policy/bandit.dart`)

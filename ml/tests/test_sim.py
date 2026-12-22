@@ -159,3 +159,26 @@ def test_a_plate_seen_by_the_prior_stays_out_even_when_a_view_has_another_dish_i
 def test_loading_the_pool_needs_both_fpb_splits():
     with pytest.raises(ValueError, match="val"):
         labelled_fpb(lambda split: fpb_frame(2) if split == "train" else fpb_frame(0))
+
+
+def test_image_ids_follow_the_image_not_the_row():
+    img_a, img_b = np.array([1.0, 0.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0, 0.0])
+    # aynı fotoğrafta aynı sınıftan iki etiket satırı (aynı embedding nesnesi/değeri) → aynı kimlik
+    rows = [
+        ("a", 100.0, GEOMETRY, img_a),
+        ("a", 150.0, GEOMETRY, img_a.copy()),
+        ("a", 90.0, GEOMETRY, img_b),
+        ("b", 90.0, GEOMETRY, img_b.copy()),
+    ]
+    table = {"x": ClassSource(("a", "b"), (), "approx"), "y": ClassSource(("b",), (), "approx")}
+    ids = {(p.class_id, p.grams): p.image_id for p in pool_from_rows(rows, table)}
+    assert ids[0, 100.0] == ids[0, 150.0]
+    assert ids[0, 90.0] == ids[1, 90.0] != ids[0, 100.0]
+
+
+def test_meal_stream_repeats_keep_the_image_id():
+    portions = pool(class_ids=(0,), grams=(100.0,))
+    portions = [p._replace(image_id=i) for i, p in enumerate(portions)]
+    user = VirtualUser(seed=1, favourites=(0,))
+    stream = meal_stream(user, portions, len(portions) * 3)
+    assert {p.image_id for p in stream} == set(range(len(portions)))

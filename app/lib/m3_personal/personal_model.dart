@@ -7,6 +7,7 @@ import '../core/contracts.dart';
 import '../core/ports.dart';
 import 'bayes.dart';
 import 'features.dart';
+import 'knn.dart';
 
 /// Sınıf başına genel öncül (`m3_priors.json: classes[]`): log g = mu + beta·x, artık varyansı var.
 class ClassPrior {
@@ -153,13 +154,17 @@ class M3Assets {
   }
 }
 
-/// M3 — `PortionModel` uygulaması. `x`'i modelin kendisi kurar; durum yalnızca kullanıcı kısmıdır.
+/// M3 — `PortionModel` uygulaması. `x`'i modelin kendisi kurar; durum yalnızca kullanıcı kısmıdır (Bayesçi parametreler
+/// + k-NN belleği). Posterior ortalaması Bayesçi tahmin ile k-NN'in ters-varyans birleşimidir; aralık Bayesçi
+/// posterior'dan gelir. Belleğe yalnız `slider_moved`/`weighed` girer: `slider_untouched` kendi tahminimizin yankısıdır.
+/// Python: `ml/src/kalori/m3_personal/model.py` (`PersonalModel`).
 class PersonalPortionModel implements PortionModel {
   static const stateType = 'm3_personal';
-  static const stateVersion = 1;
+  static const stateVersion = 2; // 2: k-NN belleği eklendi (1 → sıfırlanır)
 
   final M3Assets assets;
   final PersonalGramModel _model;
+  KnnMemory _knn = KnnMemory();
 
   PersonalPortionModel(this.assets) : _model = PersonalGramModel(assets.classes);
 
@@ -167,6 +172,12 @@ class PersonalPortionModel implements PortionModel {
       PersonalPortionModel(await M3Assets.load(read: read));
 
   List<double> _x(ClassifierOutput cls, GeometryFeatures geo) => buildX(geo, cls.embedding, assets.pca, assets.refs);
+
+  /// k-NN'in log alan oranı: tabak bulunduysa ve değer sonluysa o, değilse null (Python `knn_area`).
+  static double? _knnArea(GeometryFeatures geo) {
+    final r = geo.logAreaRatio;
+    return geo.plateFound && r != null && r.isFinite ? r : null;
+  }
 
   void _checkClass(int classId) {
     if (classId < 0 || classId >= assets.classes.length) throw RangeError.index(classId, assets.classes);
@@ -176,14 +187,30 @@ class PersonalPortionModel implements PortionModel {
   GramPosterior posterior(int classId, ClassifierOutput cls, GeometryFeatures geo) {
     _checkClass(classId);
     final p = _model.posterior(classId, _x(cls, geo));
+    final found = _knn.query(classId, cls.embedding, _knnArea(geo));
+    if (found == null) {
+      return GramPosterior(
+        classId: classId,
+        meanG: p.meanG,
+        lo90G: p.lo90G,
+        hi90G: p.hi90G,
+        logMean: p.logMean,
+        logStd: p.logStd,
+        nUserLabels: p.n,
+        sliderStart: SliderStart.posterior,
+      );
+    }
+    final (knnLog, n) = found;
+    final mean = combine(p.logMean, p.logStd, knnLog, n);
     return GramPosterior(
       classId: classId,
-      meanG: p.meanG,
-      lo90G: p.lo90G,
-      hi90G: p.hi90G,
-      logMean: p.logMean,
+      meanG: math.exp(mean),
+      lo90G: math.exp(mean - z90 * p.logStd),
+      hi90G: math.exp(mean + z90 * p.logStd),
+      logMean: mean,
       logStd: p.logStd,
       nUserLabels: p.n,
+      knnMeanG: math.exp(knnLog),
       sliderStart: SliderStart.posterior,
     );
   }
@@ -194,7 +221,11 @@ class PersonalPortionModel implements PortionModel {
     if (!(grams > 0 && grams.isFinite)) throw ArgumentError.value(grams, 'grams', 'pozitif ve sonlu olmalı');
     final x = _x(cls, geo);
     if (!x.every((v) => v.isFinite)) throw ArgumentError('özellik vektörü sonlu değil (embedding/geometri bozuk)');
+    final remember = labelType != LabelType.sliderUntouched;
+    // Önce doğrula, sonra yaz: bozuk embedding/alan/boyut ile Bayes ya da bellek tek başına güncellenmesin.
+    if (remember) KnnMemory.validate(cls.embedding, _knnArea(geo), grams, expectedDim: _knn.dim);
     _model.update(classId, x, grams, labelType);
+    if (remember) _knn.add(classId, cls.embedding, _knnArea(geo), grams);
   }
 
   @override
@@ -206,7 +237,17 @@ class PersonalPortionModel implements PortionModel {
     'lam': [for (final r in _model.user.lam) List<double>.of(r)],
     'eta': List<double>.of(_model.user.eta),
     'n_labels': List<int>.of(_model.nLabels),
+    'memory': _knn.toJson(),
   };
+
+  void _reset() {
+    _model.reset();
+    _knn = KnnMemory();
+  }
+
+  /// Bellek yalnız bilinen sınıfları içermeli ve embedding boyutu PCA'nın beklediğiyle (asset) uyuşmalı.
+  bool _memoryFits(KnnMemory m) =>
+      m.classes.every((c) => c < assets.classes.length) && (m.dim == null || m.dim == assets.pca.mean.length);
 
   /// Tanımadığı `type`/`version` ya da farklı öncül/PCA sürümü gelirse hata fırlatmaz, durumu sıfırlar.
   @override
@@ -217,7 +258,7 @@ class PersonalPortionModel implements PortionModel {
           state['version'] == stateVersion &&
           state['priors_version'] == assets.priorsVersion &&
           state['pca_version'] == assets.pcaVersion;
-      if (!ok) return _model.reset();
+      if (!ok) return _reset();
       final lam = [
         for (final r in state['lam']! as List) [for (final v in r as List) (v as num).toDouble()],
       ];
@@ -226,11 +267,11 @@ class PersonalPortionModel implements PortionModel {
       final size = assets.classes.length + 1;
       final finite = lam.every((r) => r.every((v) => v.isFinite)) && eta.every((v) => v.isFinite);
       final shapeOk = eta.length == size && lam.length == size && lam.every((r) => r.length == size);
-      if (!finite || !shapeOk || n.length != size - 1 || n.any((v) => v < 0)) return _model.reset();
+      if (!finite || !shapeOk || n.length != size - 1 || n.any((v) => v < 0)) return _reset();
       for (var i = 0; i < size; i++) {
-        if (lam[i][i] <= 0) return _model.reset(); // bilgi matrisinin köşegeni pozitif olmalı
+        if (lam[i][i] <= 0) return _reset(); // bilgi matrisinin köşegeni pozitif olmalı
         for (var j = i + 1; j < size; j++) {
-          if ((lam[i][j] - lam[j][i]).abs() > 1e-9 * (1 + lam[i][j].abs())) return _model.reset();
+          if ((lam[i][j] - lam[j][i]).abs() > 1e-9 * (1 + lam[i][j].abs())) return _reset();
         }
       }
       final candidate = BayesLinear.fromState(lam, eta);
@@ -238,12 +279,17 @@ class PersonalPortionModel implements PortionModel {
       for (var c = 0; c < size - 1; c++) {
         final e = [for (var i = 0; i < size; i++) i == 0 || i == 1 + c ? 1.0 : 0.0];
         final (m, v) = candidate.predict(e);
-        if (!m.isFinite || !v.isFinite || v < 0) return _model.reset();
+        if (!m.isFinite || !v.isFinite || v < 0) return _reset();
       }
+      final memory = state['memory'];
+      final knn = memory is Map ? KnnMemory.fromJson(memory.cast<String, Object?>()) : null;
+      // Bellek geçerli ve yalnız bilinen sınıfları içermeli; aksi halde her şey sıfırlanır (kısmi durum yazılmaz).
+      if (knn == null || !_memoryFits(knn)) return _reset();
       _model.user = candidate;
       _model.nLabels = n;
+      _knn = knn;
     } catch (_) {
-      _model.reset(); // bozuk durum uygulamayı durdurmaz; kişisel model sıfırdan başlar
+      _reset(); // bozuk durum uygulamayı durdurmaz; kişisel model sıfırdan başlar
     }
   }
 }

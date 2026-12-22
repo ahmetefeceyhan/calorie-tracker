@@ -6,9 +6,10 @@ Yöntemler (her biri kendi slider/anchoring zinciriyle, aynı kullanıcı ve ö�
   class_median    sınıf medyanı (öncülün sabiti; β=0 olduğu için "genel model" ile aynı), öğrenmez
   running_median  kullanıcının o sınıftaki önceki etiketlerinin medyanı (yoksa sınıf medyanı): saf kişisel taban
   running_median_clean  aynı, ama yalnız slider_moved/weighed etiketleri (slider_untouched kendi tahminimizin yankısı)
-  personal        Bayesçi kişisel model (Dart'taki)
+  personal        Bayesçi kişisel model (k-NN'siz)
   personal_resid  aynı model, güncelleme gürültüsünde tabak-içi artık varyans (G-007 denemesi)
-k-NN (#25) henüz yok; "birleşim" satırı o zaman eklenir. Çıktı: tablo + ml/runs/ altına CSV (repoya girmez).
+personal_knn / personal_resid_knn: Bayes + k-NN birleşimi (m3_personal/model.py; aynı görüntünün tekrarı dışlanır).
+Çıktı: tablo + ml/runs/ altına CSV (repoya girmez).
 Hata her zaman TARTILMIŞ gerçek grama göre; "etiketler" tahmin anında o sınıftaki önceki etiket sayısı.
 """
 
@@ -23,12 +24,21 @@ from pathlib import Path
 import numpy as np
 
 from kalori.m3_personal.bayes import Z90, ClassPrior, PersonalGramModel
+from kalori.m3_personal.model import PersonalModel, knn_area
 from kalori.sim.personal import BUCKETS, Record, load_assets, run_user, summarize
 from kalori.sim.pool import load_pool
 from kalori.sim.users import Portion, make_users
 
 RUNS = Path(__file__).resolve().parents[3] / "runs"
-METHODS = ("class_median", "running_median", "running_median_clean", "personal", "personal_resid")
+METHODS = (
+    "class_median",
+    "running_median",
+    "running_median_clean",
+    "personal",
+    "personal_resid",
+    "personal_knn",
+    "personal_resid_knn",
+)
 # Kendi belirsizliğini üretmeyen yöntemlerde %90 kapsama anlamsız (aralık sınıf öncülünden gelir): nan yazılır.
 NO_OWN_INTERVAL = ("running_median", "running_median_clean")
 BASELINE = "class_median"
@@ -73,6 +83,28 @@ class RunningMedian(ClassMedian):
         self.history[c].append(float(grams))
 
 
+class KnnPersonal(PersonalModel):
+    """Bayes + k-NN birleşimi, simülatör için: sorguda aynı görüntünün eski etiketi dışlanır (havuzda ~%15 tekrar var;
+    gerçek kullanıcı aynı fotoğrafı iki kez kaydetmez, dışlanmazsa k-NN kendi cevabını bulur)."""
+
+    uses_portion = True  # sim.personal.run_user: porsiyonun kendisini (embedding, alan, görüntü kimliği) verir
+
+    @staticmethod
+    def _key(portion: Portion) -> int:
+        if portion.image_id is None:
+            raise ValueError("k-NN deneyi için porsiyonun image_id'si şart (yoksa tekrar dışlaması sessizce kapanır)")
+        return portion.image_id
+
+    def posterior_for(self, portion: Portion, x: np.ndarray) -> dict:
+        area = knn_area(portion.geometry)
+        return self.posterior(portion.class_id, x, portion.embedding, area, exclude_key=self._key(portion))
+
+    def update_for(self, portion: Portion, x: np.ndarray, grams: float, label_type: str) -> None:
+        self.update(
+            portion.class_id, x, portion.embedding, knn_area(portion.geometry), grams, label_type, self._key(portion)
+        )
+
+
 class RunningMedianClean(RunningMedian):
     """RunningMedian, ama `slider_untouched` etiketlerini (gösterilen tahminin yankısı) geçmişe katmaz."""
 
@@ -90,6 +122,8 @@ def _make(name: str, priors: Sequence[ClassPrior]):
         "running_median_clean": lambda: RunningMedianClean(priors),
         "personal": lambda: PersonalGramModel(list(priors)),
         "personal_resid": lambda: PersonalGramModel(list(priors), update_noise="resid"),
+        "personal_knn": lambda: KnnPersonal(list(priors)),
+        "personal_resid_knn": lambda: KnnPersonal(list(priors), update_noise="resid"),
     }
     if name not in factories:
         raise ValueError(f"bilinmeyen yöntem: {name}")
