@@ -49,8 +49,18 @@ def reward(
 
 
 class LinTS:
-    def __init__(self, d: int = 6, actions=ACTIONS, v: float = 0.5, warmup: int = 10, lam: float = 1.0, seed=None):
+    def __init__(
+        self,
+        d: int = 6,
+        actions=ACTIONS,
+        v: float = 0.5,
+        warmup: int = 10,
+        lam: float = 1.0,
+        seed=None,
+        rules: dict | None = None,
+    ):
         self.actions, self.v, self.warmup = list(actions), v, warmup
+        self.rules = rules or {}  # ısınmada kullanılan kural eşikleri (m4.yaml: rules)
         self.B = {a: lam * np.eye(d) for a in self.actions}
         self.f = {a: np.zeros(d) for a in self.actions}
         self.t = 0
@@ -59,7 +69,7 @@ class LinTS:
     def select(self, ctx: dict) -> tuple[str, str]:
         """(eylem, kaynak). Isınma süresince kural politikası; güvenli keşif."""
         if self.t < self.warmup:
-            return rule_policy(ctx), "rules"
+            return rule_policy(ctx, **self.rules), "rules"
         x = context_vector(ctx)
         best, best_val = None, -np.inf
         for a in self.actions:
