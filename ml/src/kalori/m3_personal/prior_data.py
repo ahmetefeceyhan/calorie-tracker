@@ -22,7 +22,7 @@ from kalori.data.nutrition5k import load_nutrition5k
 from kalori.m2_geometry.eval_fpb import _process
 from kalori.m3_personal.class_map import CONFIG as CLASS_MAP
 from kalori.m3_personal.class_map import ClassSource
-from kalori.m3_personal.datasets import clean_fpb, dish_totals
+from kalori.m3_personal.datasets import clean_fpb, dish_totals, fit_dishes
 
 RAW = Path(__file__).resolve().parents[4] / "data" / "raw"
 MODEL = RAW / "models" / "m1_dyn8.tflite"
@@ -76,6 +76,11 @@ def select_portions(df: pd.DataFrame, mapped: set[str]) -> pd.DataFrame:
     order = shuffled.groupby(["class_name", "grams"]).cumcount()
     limit = np.where(shuffled.class_name.isin(mapped), IMAGES_PER_PORTION_MAPPED, IMAGES_PER_PORTION_OTHER)
     return shuffled[order < limit].sort_values(["image", "class_name"]).reset_index(drop=True)
+
+
+def fit_frame(df: pd.DataFrame, mapped: set[str]) -> pd.DataFrame:
+    """Temizlenmiş FPB → öncül fit'ine giren görüntüler (simülatöre ayrılan tabaklar hariç)."""
+    return select_portions(fit_dishes(df), mapped)
 
 
 def _embedder():
@@ -137,7 +142,7 @@ def load_training_data(table: dict[str, ClassSource], workers: int = 16) -> Trai
         with cache.open("rb") as handle:
             return pickle.load(handle)  # yalnızca bu modülün kendi yazdığı dosya
     mapped = {name for source in table.values() for name in source.fpb}
-    df = select_portions(clean_fpb(load_fpb(split="train")), mapped)
+    df = fit_frame(clean_fpb(load_fpb(split="train")), mapped)
     geometry = _geometry_rows(df, workers)
     embed = _embedder()
     by_image = {image: embed(Image.open(image)) for image in df.image.unique()}

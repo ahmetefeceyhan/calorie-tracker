@@ -7,6 +7,7 @@ import pytest
 
 from kalori.m3_personal import prior_fit as pf
 from kalori.m3_personal.class_map import ClassSource, load_class_map
+from kalori.m3_personal.datasets import HOLDOUT_SHARE
 from kalori.m3_personal.features import FEATURE_NAMES, build_x, log_area_cm2
 from kalori.m3_personal.prior_data import (
     CACHE_INPUTS,
@@ -159,6 +160,8 @@ def test_priors_asset_matches_contract():
         if c["origin"] == "portion":
             assert c["typical_g"] == pytest.approx(portions[c["name"]].grams, abs=0.1)
     assert priors["pca_version"] == asset("m3_pca.json")["version"]
+    # depodaki asset, simülatör havuzuna ayrılan tabaklar görülmeden fit edilmiş olmalı
+    assert priors["dish_holdout_share"] == HOLDOUT_SHARE
     # yalnızca bilerek açılan özelliklerin eğimi olabilir
     for c in classes:
         used = {name for name, value in zip(priors["feature_names"], c["beta"], strict=True) if value}
