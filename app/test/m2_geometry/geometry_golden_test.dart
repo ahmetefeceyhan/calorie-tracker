@@ -29,6 +29,22 @@ void main() {
       expect(f.plateFound, exp['plate_found']);
       expect(f.container.wire, exp['container']);
       expect(r.foodRelSize, closeTo(_d(exp['food_rel_size']), _d(exp['food_rel_size']) * tol['food_rel_size_rel']!));
+      // #36: ayrı kaplar (sayı, sıra, merkez, tür, kırpma kutusu, alan oranı)
+      final plates = extractPlates(mat, cands: r.candidates);
+      final expPlates = (exp['plates'] as List).cast<Map<String, dynamic>>();
+      expect(plates.length, expPlates.length, reason: 'kap sayısı');
+      for (var i = 0; i < plates.length; i++) {
+        final got = plates[i], want = expPlates[i], we = want['ellipse'] as Map<String, dynamic>;
+        expect(got.plate.cx, closeTo(_d(we['cx']), tol['center_px']!));
+        expect(got.plate.cy, closeTo(_d(we['cy']), tol['center_px']!));
+        expect(got.container.wire, want['container']);
+        expect(got.logAreaRatio, closeTo(_d(want['log_area_ratio']), tol['log_area_ratio']!));
+        final wb = (want['box'] as List).cast<num>();
+        final gb = [got.box.$1, got.box.$2, got.box.$3, got.box.$4];
+        for (var k = 0; k < 4; k++) {
+          expect((gb[k] - wb[k]).abs(), lessThanOrEqualTo(tol['box_px']!), reason: 'kutu $k');
+        }
+      }
       if (exp['plate_found'] != true) {
         expect(f.ellipse, isNull);
         expect(f.logAreaRatio, isNull);
