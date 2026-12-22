@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'bootstrap.dart';
+import 'm2_geometry/plate_split.dart';
 import 'm7_app/app.dart';
 import 'm7_app/class_names.dart';
 import 'm7_app/models/model_downloader.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
       classifier: downloader.fileFor(m1),
       depth: depth == null ? null : downloader.fileFor(depth).path,
     ),
+    splitter: const OpenCvPlateSplitter(),
   );
   final names = await ClassNames.load(rootBundle);
   // Dil modeli ayarlardan kapalıysa indirilmesi de istenmez.

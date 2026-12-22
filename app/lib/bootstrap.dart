@@ -40,7 +40,13 @@ class ModelFiles {
 /// M3 ve M4 şimdilik sahte/kural: Dart portları (C, #32) merge edilince burada bağlanır.
 ///
 /// [meals] ve [states] verilmezse bellekte tutulur (testler). Uygulama [openStorage] ile SQLite'ı verir.
-Future<AppServices> bootstrap({MealRepository? meals, ModelStateStore? states, ModelFiles? models}) async {
+/// [splitter] (#36) verilirse birden çok kaplı fotoğraflar kap kap kaydedilir; uygulama `OpenCvPlateSplitter` verir.
+Future<AppServices> bootstrap({
+  MealRepository? meals,
+  ModelStateStore? states,
+  ModelFiles? models,
+  PlateSplitter? splitter,
+}) async {
   final settings = AppSettings();
   final services = AppServices(
     classifier: models == null ? const FakeFoodClassifier() : LiteRtFoodClassifier(modelFile: models.classifier),
@@ -53,6 +59,7 @@ Future<AppServices> bootstrap({MealRepository? meals, ModelStateStore? states, M
     meals: meals ?? InMemoryMealRepository(),
     states: states ?? InMemoryModelStateStore(),
     settings: settings,
+    splitter: splitter,
   );
   await services.classifier.load();
   await services.nutrition.load();

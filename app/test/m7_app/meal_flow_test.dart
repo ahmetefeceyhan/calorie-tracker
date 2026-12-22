@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalori_ajan/bootstrap.dart';
 import 'package:kalori_ajan/core/contracts.dart';
+import 'package:kalori_ajan/core/ports.dart';
 import 'package:kalori_ajan/m5_agent/tools.dart';
 import 'package:kalori_ajan/m7_app/app.dart';
 import 'package:kalori_ajan/m7_app/class_names.dart';
@@ -25,6 +26,15 @@ class FakeCapture implements PhotoCapture {
     origins.add(origin);
     return path;
   }
+}
+
+/// #36: fotoğrafı sabit kırpmalara "böler" (isolate yok: widget testinin sahte saatinde çalışır).
+class FakeSplitter implements PlateSplitter {
+  final List<String> crops;
+  const FakeSplitter(this.crops);
+
+  @override
+  Future<List<String>> split(String imagePath) async => crops;
 }
 
 void main() {
@@ -192,6 +202,77 @@ void main() {
     expect(n.of(0), 'Aşure');
     expect(n.of(4), 'Çiğ köfte');
     expect(n.of(21), 'Pirinç pilavı');
+  });
+
+  group('#36 çoklu kap', () {
+    const crops = ['/yok/tabak_kap1.jpg', '/yok/tabak_kap2.jpg'];
+
+    // Soru diyaloğunun altında kamera ekranının ilerleme göstergesi döner: pumpAndSettle bitmez.
+    Future<void> openToDialog(WidgetTester tester) async {
+      await tester.pumpWidget(KaloriApp(services: services, names: names, capture: FakeCapture()));
+      await tester.tap(find.byKey(CameraScreen.cameraKey));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<void> saveWithChip(WidgetTester tester, int classId) async {
+      expect(find.byType(ResultScreen), findsOneWidget);
+      await tester.tap(find.byKey(ResultScreen.chipKey(classId)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(SliderScreen.saveKey));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('evet → her kap ayrı öğün, kendi kırpmasıyla', (tester) async {
+      services = await bootstrap(splitter: const FakeSplitter(crops));
+      await openToDialog(tester);
+      expect(find.text('2 ayrı kap buldum. Her birini ayrı öğün olarak kaydedeyim mi?'), findsOneWidget);
+      await tester.tap(find.text('Evet'));
+      await tester.pumpAndSettle();
+
+      await saveWithChip(tester, 3);
+      await saveWithChip(tester, 7);
+
+      final meals = await services.meals.all();
+      expect(meals.map((m) => m.photoPath).toSet(), crops.toSet());
+      expect(meals.map((m) => m.classId).toSet(), {3, 7});
+      expect(find.textContaining('Kuru fasulye · 250 g'), findsOneWidget);
+      expect(find.textContaining('Pilav · 250 g'), findsOneWidget);
+    });
+
+    testWidgets('hayır → fotoğraf tek öğün', (tester) async {
+      services = await bootstrap(splitter: const FakeSplitter(crops));
+      await openToDialog(tester);
+      await tester.tap(find.text('Hayır, düzelteyim'));
+      await tester.pumpAndSettle();
+      await saveWithChip(tester, 3);
+
+      final m = (await services.meals.all()).single;
+      expect(m.photoPath, '/yok/tabak.jpg');
+    });
+
+    testWidgets('tek kap (bölücü boş döner) → soru sorulmaz', (tester) async {
+      services = await bootstrap(splitter: const FakeSplitter([]));
+      await open(tester, FakeCapture());
+      expect(find.byType(AlertDialog), findsNothing);
+      await saveWithChip(tester, 3);
+      expect(await services.meals.all(), hasLength(1));
+    });
+
+    testWidgets('ikinci kapta vazgeçilirse ilki yine kaydedilir', (tester) async {
+      services = await bootstrap(splitter: const FakeSplitter(crops));
+      await openToDialog(tester);
+      await tester.tap(find.text('Evet'));
+      await tester.pumpAndSettle();
+      await saveWithChip(tester, 3);
+      await tester.pageBack(); // ikinci kabın sonuç ekranından geri
+      await tester.pumpAndSettle();
+
+      final m = (await services.meals.all()).single;
+      expect(m.photoPath, crops.first);
+      expect(find.textContaining('Kuru fasulye · 250 g'), findsOneWidget);
+    });
   });
 }
 

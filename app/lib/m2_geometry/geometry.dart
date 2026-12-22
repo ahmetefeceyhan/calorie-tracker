@@ -47,6 +47,11 @@ const kMaxFitErr = 0.08;
 
 /// Konturun en küçük döndürülmüş dikdörtgenini doldurma oranı üst sınırı: elips ≈ 0,79, tepsi ≥ 0,96 (#21).
 const kMaxRectFill = 0.90;
+
+/// #36 çoklu kap: ek kabın puanı ve alanı en iyinin en az bu katı; en fazla [kMaxPlates] kap.
+const kMultiRelScore = 0.5;
+const kMultiRelArea = 0.15;
+const kMaxPlates = 4;
 const kKmeansStep = 2;
 const kKmeansIters = 20;
 const kKmeansEps = 1.0;
@@ -182,6 +187,72 @@ Map<String, double>? depthVolume(cv.Mat bgr, PlateEllipse plate, Uint8List mask,
   } catch (_) {
     return null;
   }
+}
+
+/// #36: görüntüdeki ayrı bir kap. [box] (x0, y0, x1, y1) M1'e verilecek kırpma (orijinal piksel).
+class PlateItem {
+  const PlateItem(this.plate, this.box, this.container, this.logAreaRatio, this.plateRelSize, this.tiltDeg);
+  final PlateEllipse plate;
+  final (int, int, int, int) box;
+  final ContainerType container;
+  final double logAreaRatio, plateRelSize, tiltDeg;
+}
+
+/// Python `extract_plates`: her ayrı kap için geometri; ilki [extractGeometry]'nin tabağı. Tabak yoksa boş.
+/// [cands] verilirse ([GeometryResult.candidates]) tabak bulma tekrarlanmaz.
+List<PlateItem> extractPlates(cv.Mat bgr, {List<PlateEllipse>? cands}) {
+  final cs = cands ?? findPlates(bgr);
+  return [for (final p in selectPlates(cs)) _plateItem(bgr, cs, p)];
+}
+
+PlateItem _plateItem(cv.Mat bgr, List<PlateEllipse> cands, PlateEllipse p) {
+  final h = bgr.rows, w = bgr.cols;
+  var px = 0;
+  for (final v in foodMask(bgr, p)) {
+    px += v;
+  }
+  return PlateItem(
+    p,
+    plateBox(p, h, w),
+    _innerRim(cands, p, bgr) != null ? ContainerType.bowl : ContainerType.plate,
+    math.log(math.max(px.toDouble(), 1.0) / p.area),
+    p.area / (h * w),
+    tiltDeg(p),
+  );
+}
+
+/// Python `select_plates`: puana göre sıralı adaylardan birbirinden ayrı kaplar; ilki her zaman en iyi aday.
+/// Ek aday puanı/alanı yeterliyse ve seçilenlerle iç içe değilse (merkezi diğerinin içinde değil) alınır.
+List<PlateEllipse> selectPlates(List<PlateEllipse> cands) {
+  final out = <PlateEllipse>[];
+  for (final e in cands) {
+    if (out.length >= kMaxPlates) break;
+    if (out.isNotEmpty && (e.score < kMultiRelScore * out.first.score || e.area < kMultiRelArea * out.first.area)) {
+      continue;
+    }
+    if (out.any((k) => insideEllipse(k, e.cx, e.cy) || insideEllipse(e, k.cx, k.cy))) continue;
+    out.add(e);
+  }
+  return out;
+}
+
+bool insideEllipse(PlateEllipse e, double x, double y) {
+  final ang = e.angle * math.pi / 180;
+  final dx = x - e.cx, dy = y - e.cy;
+  final u = dx * math.cos(ang) + dy * math.sin(ang), v = -dx * math.sin(ang) + dy * math.cos(ang);
+  final uw = u / math.max(e.w, 1e-6), vh = v / math.max(e.h, 1e-6);
+  return uw * uw + vh * vh <= 1;
+}
+
+/// Python `plate_box`: elipsi saran eksen hizalı kutu, her yana çapın [margin] katı pay; görüntüye kırpılmış.
+(int, int, int, int) plateBox(PlateEllipse e, int h, int w, {double margin = 0.08}) {
+  final ang = e.angle * math.pi / 180;
+  double hyp(double a, double b) => math.sqrt(a * a + b * b);
+  final hw = hyp(e.w * math.cos(ang), e.h * math.sin(ang)), hh = hyp(e.w * math.sin(ang), e.h * math.cos(ang));
+  final pad = margin * 2 * e.a;
+  final x0 = (e.cx - hw - pad).floor(), x1 = (e.cx + hw + pad).ceil();
+  final y0 = (e.cy - hh - pad).floor(), y1 = (e.cy + hh + pad).ceil();
+  return (math.max(x0, 0), math.max(y0, 0), math.min(x1, w), math.min(y1, h));
 }
 
 double tiltDeg(PlateEllipse e) => math.acos((e.b / e.a).clamp(0.0, 1.0)) * 180 / math.pi;
