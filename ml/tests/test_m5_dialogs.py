@@ -220,3 +220,12 @@ def test_score_args_mismatch_counts_name_only():
     gold = [{"id": "a", "category": "grams", "calls": [{"name": "log_meal", "arguments": {"class_id": 1, "grams": 2}}]}]
     res = score(gold, {"a": [{"name": "log_meal", "arguments": {"class_id": 1, "grams": 3}}]})
     assert (res["all"]["name_acc"], res["all"]["exact"]) == (1, 0)
+
+
+def test_display_names_cover_all_classes():
+    from kalori.contracts import classes, display_names
+
+    names = display_names()
+    assert len(names) == len(classes())
+    assert names[classes().index("cig_kofte")] == "Çiğ köfte"
+    assert all("_" not in n for n in names), "her sınıfın Türkçe adı olmalı"

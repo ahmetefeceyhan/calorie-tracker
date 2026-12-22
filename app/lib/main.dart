@@ -10,11 +10,22 @@ import 'm7_app/models/model_manifest.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await openStorage();
-  final services = await bootstrap(meals: storage.meals, states: storage.states);
-  final names = await ClassNames.load(rootBundle);
   final downloader = ModelDownloader(await modelsDirectory());
+  final manifest = await ModelManifest.load(rootBundle);
+  ModelSpec? spec(String id) => manifest.models.where((m) => m.id == id).firstOrNull;
+  final m1 = spec(ModelIds.classifier) ?? (throw StateError('manifest.json\'da ${ModelIds.classifier} yok'));
+  final depth = spec(ModelIds.depth);
+  final services = await bootstrap(
+    meals: storage.meals,
+    states: storage.states,
+    models: ModelFiles(
+      classifier: downloader.fileFor(m1),
+      depth: depth == null ? null : downloader.fileFor(depth).path,
+    ),
+  );
+  final names = await ClassNames.load(rootBundle);
   // Dil modeli ayarlardan kapalıysa indirilmesi de istenmez.
-  final wanted = (await ModelManifest.load(rootBundle)).models.where((m) => m.required || services.settings.llmEnabled);
+  final wanted = manifest.models.where((m) => m.required || services.settings.llmEnabled);
   final missing = [
     for (final m in wanted)
       if (!await downloader.isReady(m)) m,

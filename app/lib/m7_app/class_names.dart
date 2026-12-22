@@ -2,9 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
-/// Sınıf kimliği → ekranda görünen ad. Kaynak: `contracts/classes.json` (sırası değişmez).
-///
-/// Liste boşken (B, TurkishFoods-25 bölümlerini çıkarana kadar) ya da kimlik listede yoksa "Sınıf N" gösterilir.
+/// Sınıf kimliği → ekranda görünen ad. Kimlik sırası `contracts/classes.json`'dan (değişmez), Türkçe ad
+/// `contracts/class_names_tr.json`'dan; orada olmayan ad klasör adından türetilir, kimlik listede yoksa "Sınıf N".
 class ClassNames {
   final List<String> _names;
   const ClassNames(this._names);
@@ -12,7 +11,9 @@ class ClassNames {
 
   static Future<ClassNames> load(AssetBundle bundle) async {
     final j = jsonDecode(await bundle.loadString('assets/contracts/classes.json')) as Map<String, Object?>;
-    return ClassNames([for (final n in j['classes']! as List<Object?>) _pretty(n! as String)]);
+    final tr = jsonDecode(await bundle.loadString('assets/contracts/class_names_tr.json')) as Map<String, Object?>;
+    final names = (tr['names']! as Map<String, Object?>).cast<String, String>();
+    return ClassNames([for (final n in j['classes']! as List<Object?>) names[n] ?? _pretty(n! as String)]);
   }
 
   /// Klasör adı (`kuru_fasulye`) → `Kuru fasulye`. Türkçe büyük harf: i → İ, ı → I.

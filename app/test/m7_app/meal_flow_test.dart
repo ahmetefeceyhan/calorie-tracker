@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalori_ajan/bootstrap.dart';
@@ -172,9 +174,12 @@ void main() {
   });
 
   test('sınıf adları: Türkçe büyük harf, eksikse "Sınıf N"', () async {
-    final bundle = _JsonBundle('{"schema_version":1,"classes":["ispanak","ıspanak_2","kuru_fasulye"]}');
+    final bundle = _JsonBundle({
+      'assets/contracts/classes.json': '{"schema_version":1,"classes":["ispanak","ıspanak_2","kuru_fasulye"]}',
+      'assets/contracts/class_names_tr.json': '{"schema_version":1,"names":{"ispanak":"Ispanak (TR)"}}',
+    });
     final n = await ClassNames.load(bundle);
-    expect(n.of(0), 'İspanak');
+    expect(n.of(0), 'Ispanak (TR)'); // Türkçe ad listesinden
     expect(n.of(1), 'Ispanak 2');
     expect(n.of(2), 'Kuru fasulye');
     expect(n.of(3), 'Sınıf 3');
@@ -184,17 +189,19 @@ void main() {
   test('gerçek classes.json yüklenir', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final n = await ClassNames.load(rootBundle);
-    expect(n.of(0), isNotEmpty);
+    expect(n.of(0), 'Aşure');
+    expect(n.of(4), 'Çiğ köfte');
+    expect(n.of(21), 'Pirinç pilavı');
   });
 }
 
 class _JsonBundle extends CachingAssetBundle {
-  final String json;
-  _JsonBundle(this.json);
+  final Map<String, String> files;
+  _JsonBundle(this.files);
 
   @override
-  Future<ByteData> load(String key) async => ByteData.sublistView(Uint8List.fromList(json.codeUnits));
+  Future<ByteData> load(String key) async => ByteData.sublistView(Uint8List.fromList(utf8.encode(files[key]!)));
 
   @override
-  Future<String> loadString(String key, {bool cache = true}) async => json;
+  Future<String> loadString(String key, {bool cache = true}) async => files[key]!;
 }

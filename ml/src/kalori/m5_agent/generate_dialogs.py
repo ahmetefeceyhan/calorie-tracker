@@ -27,7 +27,7 @@ from pathlib import Path
 
 import yaml
 
-from kalori.contracts import classes
+from kalori.contracts import display_names
 from kalori.m5_agent.dialogs import (
     CATEGORIES,
     MINUTE,
@@ -402,7 +402,8 @@ def paraphrase(rec: dict, k: int, llm: Callable[[str], str]) -> list[dict]:
 def generate(cfg: dict, test_set: list[dict], llm: Callable[[str], str] | None = None) -> tuple[list, list, Counter]:
     """(train, val, istatistik). Deterministik: aynı cfg + seed → aynı kayıtlar (parafraz hariç)."""
     rng = random.Random(cfg["seed"])
-    names = classes() or cfg["fallback_classes"]
+    # Uygulamanın gösterdiği adlar (ajan bağlamında da bunlar geçer): "Kuru fasulye", "Pirinç pilavı".
+    names = display_names() or cfg["fallback_classes"]
     weights = [cfg["weights"][c] for c in CATEGORIES]
     banned = {skeleton(r["user_text"], r["context"]) for r in test_set}
     stats: Counter = Counter()
