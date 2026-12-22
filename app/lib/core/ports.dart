@@ -27,6 +27,14 @@ abstract interface class GeometryEstimator {
   Future<GeometryFeatures> measure(String imagePath, {required double plateDiameterCm});
 }
 
+/// M2 — #36: fotoğraftaki ayrı kapları (tabak, kase) ayrı fotoğraflara böler.
+/// Python karşılığı: `features.select_plates` / `plate_box`.
+abstract interface class PlateSplitter {
+  /// En az iki ayrı kap varsa her biri için kırpılmış fotoğrafın yolu (ilki ana tabak); yoksa boş liste.
+  /// Hata FIRLATMAZ: bölünemiyorsa boş liste.
+  Future<List<String>> split(String imagePath);
+}
+
 /// M3 — Kişisel gramaj modeli (Rol C).
 /// Python karşılığı: `ml/src/kalori/m3_personal/bayes.py` (`PersonalGramModel`).
 ///
