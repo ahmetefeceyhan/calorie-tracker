@@ -34,4 +34,6 @@
   rapor `05-m2-geometri.md`. LiteRT dyn8 (28 MB, FPB'de PyTorch ile aynı düzeyde) ve Dart portu (golden) hazır;
   sözleşme alanları (#73) ve `OpenCvGeometryEstimator`'a bağlama tamam; kalan: model yayını (m2-depth-v1),
   manifest + bootstrap (A)
-- [ ] Stretch: çoklu yemek (#36)
+- [x] Stretch: çoklu yemek (#36) — ayrı kaplar: `select_plates`/`extract_plates` (Python + Dart, golden), FPB
+  kapsama 0,168 → 0,199; rapor `05-m2-geometri.md`. Uygulamada: `PlateSplitter` (core) + `OpenCvPlateSplitter`;
+  `MealFlow.runPhoto` her kabı ayrı öğün olarak ajandan geçirir (widget testleri)

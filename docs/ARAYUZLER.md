@@ -22,6 +22,7 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
 |---|---|---|---|
 | `FoodClassifier` | M1 (B) | `load()`, `classify(imagePath) → ClassifierOutput` | `FakeFoodClassifier` |
 | `GeometryEstimator` | M2 (B) | `measure(imagePath, plateDiameterCm) → GeometryFeatures` | `FakeGeometryEstimator` |
+| `PlateSplitter` (#36, isteğe bağlı) | M2 (B) | `split(imagePath) → List<String>`: ≥2 ayrı kap varsa kırpılmış fotoğraflar, yoksa boş | yok (`AppServices.splitter` null → her fotoğraf tek öğün) |
 | `PortionModel` | M3 (C) | `posterior(classId, cls, geo) → GramPosterior`, `update(..., grams, labelType)`, `toJson()`, `restore(state)` | `FakePortionModel` |
 | `QuestionPolicy` | M4 (C) | `decide(PolicyContext) → PolicyAction`, `reward(action, PolicyContext, r)`, `toJson()`, `restore(state)` | `RulePolicy` |
 | `NutritionTable` | M6 (C) | `load()`, `per100g(classId) → Nutrition?`, `per100gByName(name) → Nutrition?` | `FakeNutritionTable` |
