@@ -24,6 +24,7 @@ from kalori.m3_personal.bayes import PersonalGramModel
 from kalori.m4_policy.bandit import ACTIONS, LinTS, rule_policy
 from kalori.m4_policy.past_corrections import past_corrections
 from kalori.sim.policy_env import Costs, draw_classifier, play
+from kalori.sim.run_learning_curve import write_csv
 from kalori.sim.users import Portion, VirtualUser, make_users, meal_stream
 
 CONFIG = Path(__file__).resolve().parents[3] / "configs" / "m4.yaml"
@@ -171,6 +172,11 @@ def paired_difference(
     return mean, mean - half, mean + half
 
 
+def write_table(path: Path, rows: Sequence[dict]) -> None:
+    """Özet tablosu CSV (LF); rapor figürleri bunu okur (kalori.report.figures)."""
+    write_csv(path, rows)
+
+
 def _print(table: list[dict]) -> None:
     print(
         f"{'politika':<12} {'öğün':<7} {'ödül':>7} {'dokunuş':>8} {'sn':>6} "
@@ -194,6 +200,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--meals", type=int, default=50)
     parser.add_argument("--anchoring", type=float, default=0.3)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="özet tablosu CSV (verilmezse yazılmaz; küçük denemeler gerçek sonucu ezmesin)",
+    )
     parser.add_argument("--v", type=float, default=None, help="Thompson örnekleme ölçeği (varsayılan: m4.yaml)")
     parser.add_argument("--warmup", type=int, default=None, help="kural ısınması, öğün (varsayılan: m4.yaml)")
     args = parser.parse_args(argv)
@@ -214,7 +226,11 @@ def main(argv: list[str] | None = None) -> None:
     }
     print(f"{args.users} kullanıcı x {args.meals} öğün, {len(class_ids)} sınıf, α={args.anchoring}")
     segments = tuple((a, min(b, args.meals)) for a, b in SEGMENTS if a < args.meals)
-    _print(summarize(results, segments))
+    table = summarize(results, segments)
+    _print(table)
+    if args.out is not None:
+        write_table(args.out, table)
+        print(f"CSV: {args.out}")
     last = segments[-1]
     print(f"\neşleştirilmiş ödül farkı, öğün {last[0] + 1}-{last[1]} (ortalama [%95 GA]):")
     for a, b in (("bandit", "rules"), ("bandit", "never_ask"), ("bandit", "always_topk"), ("never_ask", "rules")):
