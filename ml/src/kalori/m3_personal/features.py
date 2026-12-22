@@ -38,7 +38,17 @@ def build_x(
 ) -> np.ndarray:
     """`geometry`: contracts/geometry_features.schema.json sözlüğü; `embedding`: M1'in 768'lik çıktısı.
     `volume_refs`: (log_volume_ratio, depth_log_area_ratio) için merkezleme değerleri (m3_priors.json)."""
-    found = bool(geometry["plate_found"])
+    # Tabak bulundu ama alan oranı ya da çap yoksa/sonlu değilse (sözleşme bunu dışlar) tabak bulunmamış sayılır;
+    # NaN x'e girip kullanıcı durumunu kalıcı bozmasın. Dart portu aynısını yapar.
+    area_ratio, diameter = geometry.get("log_area_ratio"), geometry.get("plate_diameter_cm")
+    found = bool(
+        geometry["plate_found"]
+        and area_ratio is not None
+        and math.isfinite(area_ratio)
+        and diameter is not None
+        and math.isfinite(diameter)
+        and diameter > 0
+    )
     area = 0.0
     if found:
         area = log_area_cm2(geometry["log_area_ratio"], geometry["plate_diameter_cm"]) - log_area_ref

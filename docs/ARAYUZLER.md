@@ -106,6 +106,20 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   değerler `ml/configs/m4.yaml: past_corrections`. İki dil aynı senaryolarla test ediliyor.
   `top1_class_id`'si olmayan öğün (fotoğrafsız ya da eski) sayılmaz.
 
+### Dart portu (M3, #32)
+- `app/lib/m3_personal/`: `features.dart` (`buildX`, `Pca`, `M3Refs`), `bayes.dart` (`BayesLinear`), `personal_model.dart`
+  (`PersonalGramModel`, `M3Assets`, `PersonalPortionModel implements PortionModel`).
+- Bağlama (A, `bootstrap.dart`): `portion: await PersonalPortionModel.load()` (asset'ler `assets/models/m3_priors.json` ve
+  `m3_pca.json`; `read:` verilerek test edilebilir). Açılışta `restore(state)`, her `update`'ten sonra `toJson()`.
+- Durum JSON'u: `{type: "m3_personal", version: 1, priors_version, pca_version, lam, eta, n_labels}`. Sürüm, öncül ya da
+  PCA farkı, bozuk/tekil matris, negatif sayaç, boyut uyuşmazlığı → hata fırlatmadan sıfırlanır.
+- `x` sonlu değilse `update` `ArgumentError` fırlatır; tabak bulundu ama `log_area_ratio` ya da çap sonlu/pozitif değilse
+  tabak bulunmamış sayılır (Python `build_x` ile aynı). `posterior.slider_start = posterior`, `knn_mean_g = null`
+  (k-NN #25'te eklenecek).
+- Golden: `ml/src/kalori/m3_personal/make_model_golden.py` → `app/test/m3_personal/m3_model_golden.json` (sentetik öncül,
+  β ≠ 0, 8 adım). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
+  1e-9 içinde üretir. Öncül/PCA ya da model formülü değişince: `python -m kalori.m3_personal.make_model_golden`.
+
 ### Kalıcılık (`toJson` / `restore`)
 - `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,
   sayaçlar). Genel öncül ve PCA asset'ten yüklenir, JSON'a girmez.

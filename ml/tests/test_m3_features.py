@@ -44,3 +44,15 @@ def test_a_non_finite_volume_value_turns_the_flag_off():
     for bad in (float("nan"), float("inf")):
         geometry = {**FOUND, "log_volume_ratio": bad, "depth_log_area_ratio": -1.0}
         assert build_x(geometry, EMB, PCA, 0.0)[-3:].tolist() == [0.0, 0.0, 0.0]
+
+
+def test_a_found_plate_without_an_area_ratio_counts_as_not_found():
+    geometry = {**FOUND, "log_area_ratio": None, **VOLUME}
+    x = build_x(geometry, EMB, PCA, 0.0)
+    assert x[:3].tolist() == [0.0, 0.0, 0.0] and x[-3:].tolist() == [0.0, 0.0, 0.0]
+
+
+def test_a_non_finite_area_or_a_bad_diameter_counts_as_plate_not_found():
+    for bad in ({"log_area_ratio": float("nan")}, {"log_area_ratio": float("inf")}, {"plate_diameter_cm": 0.0}):
+        x = build_x({**FOUND, **VOLUME, **bad}, EMB, PCA, 0.0)
+        assert np.isfinite(x).all() and x[:3].tolist() == [0.0, 0.0, 0.0] and x[-3:].tolist() == [0.0, 0.0, 0.0]
