@@ -18,7 +18,7 @@ def test_without_memory_it_equals_the_bayes_model_and_reports_no_knn():
 
 
 def test_a_moved_label_enters_the_memory_and_pulls_the_prediction_to_the_neighbour():
-    model = PersonalModel(PRIORS)
+    model = PersonalModel(PRIORS, min_records=1)
     model.update(0, X, E1, -1.0, 400.0, "slider_moved")
     p = model.posterior(0, X, E1, -1.0)
     bayes = PersonalGramModel(PRIORS)
@@ -95,3 +95,12 @@ def test_a_bad_state_is_rejected_not_half_applied(mutate):
     mutate(state)
     with pytest.raises(ValueError):
         PersonalModel.from_state(PRIORS, state)
+
+
+def test_the_posterior_shows_no_knn_estimate_until_the_class_has_three_remembered_labels():
+    model = PersonalModel(PRIORS)
+    x, emb = np.zeros(14), np.ones(8)
+    for n, grams in enumerate((150.0, 160.0, 170.0), start=1):
+        model.update(0, x, emb, None, grams, "slider_moved")
+        expected_none = n < 3
+        assert (model.posterior(0, x, emb, None)["knn_mean_g"] is None) == expected_none

@@ -11,6 +11,7 @@ MISSING_AREA_GAP = 0.25
 # komşu tahmini onlarca kat patlıyor (simülasyonda 48 kg). exp(0.7) ≈ 2 kat.
 MAX_AREA_SHIFT = 0.7
 MAX_PER_CLASS = 20  # sınıf başına bellek üst sınırı: 768 boyutlu satırlar durum JSON'unu şişirir (≈6 KB/satır)
+MIN_RECORDS = 3  # sınıfta bellekte (sorgu için kullanılabilir) en az bu kadar kayıt yoksa k-NN devreye girmez (G-011)
 EMB_DECIMALS = 5  # normalize embedding bu kadar ondalığa yuvarlanır (durum küçülsün); Dart aynı kuralı uygular
 
 
@@ -31,8 +32,12 @@ class KnnMemory:
     """Sınıf başına en son `max_per_class` etiketli öğün. `key` (isteğe bağlı) görüntü kimliğidir: simülatörde aynı
     görüntünün tekrarını sorgudan dışlamak içindir, uygulamada kullanılmaz."""
 
-    def __init__(self, k: int = 3, w_area: float = 2.0, max_per_class: int = MAX_PER_CLASS):
-        self.k, self.w_area, self.max_per_class = k, w_area, max_per_class
+    def __init__(
+        self, k: int = 3, w_area: float = 2.0, max_per_class: int = MAX_PER_CLASS, min_records: int = MIN_RECORDS
+    ):
+        if k < 1 or not 1 <= min_records <= max_per_class:
+            raise ValueError(f"k >= 1 ve 1 <= min_records <= max_per_class olmalı: {k}, {min_records}, {max_per_class}")
+        self.k, self.w_area, self.max_per_class, self.min_records = k, w_area, max_per_class, min_records
         # (normalize embedding, log alan oranı | None, log gram, anahtar | None)
         self.items: dict[int, list[tuple[np.ndarray, float | None, float, int | None]]] = {}
 
@@ -57,8 +62,8 @@ class KnnMemory:
         """
         mem = [m for m in self.items.get(c, []) if exclude_key is None or m[3] != exclude_key]
         e = _unit(emb)
-        if not mem or e is None or mem[0][0].size != e.size:
-            return None  # komşu yok ya da sorgu embedding'i geçersiz/uyuşmuyor
+        if len(mem) < self.min_records or e is None or mem[0][0].size != e.size:
+            return None  # yeterli komşu yok ya da sorgu embedding'i geçersiz/uyuşmuyor
         if log_area_ratio is not None and not np.isfinite(log_area_ratio):
             log_area_ratio = None
         known = log_area_ratio is not None
@@ -78,11 +83,18 @@ class KnnMemory:
         return {"items": [[c, m[0].tolist(), m[1], m[2]] for c, mem in sorted(self.items.items()) for m in mem]}
 
     @classmethod
-    def from_state(cls, state: dict, k: int = 3, w_area: float = 2.0, max_per_class: int = MAX_PER_CLASS) -> KnnMemory:
+    def from_state(
+        cls,
+        state: dict,
+        k: int = 3,
+        w_area: float = 2.0,
+        max_per_class: int = MAX_PER_CLASS,
+        min_records: int = MIN_RECORDS,
+    ) -> KnnMemory:
         rows = state.get("items") if isinstance(state, dict) else None
         if not isinstance(rows, list):
             raise ValueError("k-NN durumu: 'items' listesi yok")
-        memory = cls(k, w_area, max_per_class)
+        memory = cls(k, w_area, max_per_class, min_records)
         dim = None
         for row in rows:
             if not (isinstance(row, list) and len(row) == 4):

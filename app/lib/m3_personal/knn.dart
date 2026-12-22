@@ -15,6 +15,10 @@ const defaultMaxPerClass = 20;
 
 /// Normalize embedding bu kadar ondalığa yuvarlanır (durum küçülsün). Python: `EMB_DECIMALS`, `_round`.
 const embDecimals = 5;
+
+/// Sınıfta bellekte (sorgu için kullanılabilir) en az bu kadar kayıt yoksa k-NN devreye girmez (G-011).
+/// Python: `MIN_RECORDS`.
+const defaultMinRecords = 3;
 final _scale = math.pow(10.0, embDecimals).toDouble();
 
 class _Item {
@@ -42,12 +46,16 @@ class KnnMemory {
   final int k;
   final double wArea;
   final int maxItems;
+  final int minRecords;
   final Map<int, List<_Item>> _items = {};
 
-  KnnMemory({this.k = 3, this.wArea = 2.0, int maxPerClass = defaultMaxPerClass})
+  KnnMemory({this.k = 3, this.wArea = 2.0, int maxPerClass = defaultMaxPerClass, this.minRecords = defaultMinRecords})
     : maxItems = maxPerClass,
       assert(maxPerClass >= 1) {
     if (k < 1) throw ArgumentError.value(k, 'k', '>= 1 olmalı');
+    if (minRecords < 1 || minRecords > maxPerClass) {
+      throw ArgumentError.value(minRecords, 'minRecords', '1 <= minRecords <= maxPerClass olmalı');
+    }
   }
 
   /// Bellekteki embedding boyutu (boşsa null).
@@ -88,7 +96,7 @@ class KnnMemory {
   (double, int)? query(int c, List<double> emb, double? logAreaRatio) {
     final mem = _items[c];
     final e = _normalized(emb);
-    if (mem == null || mem.isEmpty || e == null || mem.first.emb.length != e.length) return null;
+    if (mem == null || mem.length < minRecords || e == null || mem.first.emb.length != e.length) return null;
     final known = logAreaRatio != null;
     final shift = List<double>.filled(mem.length, 0);
     final dist = List<double>.filled(mem.length, 0);
@@ -133,11 +141,12 @@ class KnnMemory {
     int k = 3,
     double wArea = 2.0,
     int maxPerClass = defaultMaxPerClass,
+    int minRecords = defaultMinRecords,
   }) {
     try {
       final rows = state['items'];
       if (rows is! List) return null;
-      final memory = KnnMemory(k: k, wArea: wArea, maxPerClass: maxPerClass);
+      final memory = KnnMemory(k: k, wArea: wArea, maxPerClass: maxPerClass, minRecords: minRecords);
       int? dim;
       for (final row in rows) {
         if (row is! List || row.length != 4) return null;

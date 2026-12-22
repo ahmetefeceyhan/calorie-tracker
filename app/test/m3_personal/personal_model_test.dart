@@ -206,15 +206,30 @@ void main() {
   });
 
   group('k-NN belleği', () {
-    test('ilk etiketten önce komşu yok; etiketten sonra aynı görüntü komşu olur ve tahmini çeker', () {
+    test('sınıfta 3 etiketten önce komşu yok (yalnız Bayes); 3. etiketten sonra aynı görüntü komşu olur', () {
       final before = model.posterior(4, _cls(), _plain);
       expect(before.knnMeanG, isNull);
+      for (var i = 0; i < 2; i++) {
+        model.update(4, _cls(), _plain, before.meanG * 2, LabelType.weighed);
+        expect(model.posterior(4, _cls(), _plain).knnMeanG, isNull, reason: '${i + 1} kayıt: eşik altı');
+      }
       model.update(4, _cls(), _plain, before.meanG * 2, LabelType.weighed);
       final after = model.posterior(4, _cls(), _plain);
       expect(after.knnMeanG, closeTo(before.meanG * 2, 1e-6));
       expect(after.meanG, greaterThan(before.meanG));
       expect(after.meanG, lessThan(before.meanG * 2 * 1.0001));
       expect(model.posterior(5, _cls(), _plain).knnMeanG, isNull); // başka sınıfa sızmaz
+    });
+
+    test('restore sonrası da eşik geçerli: 2 kayıtta k-NN yok, 3. etiketten sonra var', () {
+      for (var i = 0; i < 2; i++) {
+        model.update(4, _cls(), _plain, 300.0, LabelType.weighed);
+      }
+      final state = (jsonDecode(jsonEncode(model.toJson())) as Map).cast<String, Object?>();
+      final fresh = PersonalPortionModel(model.assets)..restore(state);
+      expect(fresh.posterior(4, _cls(), _plain).knnMeanG, isNull);
+      fresh.update(4, _cls(), _plain, 300.0, LabelType.weighed);
+      expect(fresh.posterior(4, _cls(), _plain).knnMeanG, isNotNull);
     });
 
     test('slider_untouched etiketi belleğe girmez (kendi tahminimizin yankısı) ama Bayes öğrenir', () {

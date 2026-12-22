@@ -37,3 +37,19 @@ def test_the_golden_exercises_knn_with_and_without_neighbours_and_a_capped_area_
     knn = [e["posterior"]["knn_mean_g"] for e in golden["expected"] if "posterior" in e]
     assert any(v is None for v in knn) and sum(v is not None for v in knn) >= 4
     assert any(s["geometry"].get("log_area_ratio") == -9.0 for s in golden["steps"])  # MAX_AREA_SHIFT yolu
+
+
+def test_the_golden_covers_the_three_record_threshold():
+    golden = json.loads(mg.GOLDEN.read_text(encoding="utf-8"))
+    remembered: dict[int, int] = {}
+    below, at_or_above = 0, 0
+    for step, expected in zip(golden["steps"], golden["expected"], strict=True):
+        c = step["class_id"]
+        if step["op"] == "update":
+            remembered[c] = remembered.get(c, 0) + (step["label_type"] != "slider_untouched")
+        elif 1 <= remembered.get(c, 0) < 3:
+            below += 1
+            assert expected["posterior"]["knn_mean_g"] is None  # eşik altı: yalnız Bayes
+        elif remembered.get(c, 0) >= 3 and expected["posterior"]["knn_mean_g"] is not None:
+            at_or_above += 1
+    assert below >= 1 and at_or_above >= 1

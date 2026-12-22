@@ -11,7 +11,7 @@ import numpy as np
 
 from kalori.m3_personal.bayes import Z90, ClassPrior, PersonalGramModel
 from kalori.m3_personal.features import plate_usable
-from kalori.m3_personal.knn import KnnMemory, combine
+from kalori.m3_personal.knn import MIN_RECORDS, KnnMemory, combine
 
 
 def knn_area(geometry) -> float | None:
@@ -23,10 +23,18 @@ REMEMBERED = ("slider_moved", "weighed")
 
 
 class PersonalModel:
-    def __init__(self, priors: list[ClassPrior], use_knn: bool = True, k: int = 3, w_area: float = 2.0, **bayes):
+    def __init__(
+        self,
+        priors: list[ClassPrior],
+        use_knn: bool = True,
+        k: int = 3,
+        w_area: float = 2.0,
+        min_records: int = MIN_RECORDS,
+        **bayes,
+    ):
         self.bayes = PersonalGramModel(priors, **bayes)
-        self.use_knn, self.k, self.w_area = use_knn, k, w_area
-        self.memory = KnnMemory(k, w_area)
+        self.use_knn, self.k, self.w_area, self.min_records = use_knn, k, w_area, min_records
+        self.memory = KnnMemory(k, w_area, min_records=min_records)
 
     def posterior(
         self, c: int, x: np.ndarray, emb: np.ndarray, log_area_ratio: float | None, exclude_key: int | None = None
@@ -78,7 +86,7 @@ class PersonalModel:
         try:
             lam, eta = np.array(state["lam"], dtype=float), np.array(state["eta"], dtype=float)
             raw_n = state["n_labels"]
-            memory = KnnMemory.from_state(state["memory"], model.k, model.w_area)
+            memory = KnnMemory.from_state(state["memory"], model.k, model.w_area, min_records=model.min_records)
         except (KeyError, TypeError) as err:
             raise ValueError(f"durum alanı eksik ya da bozuk: {err!r}") from err
         if lam.shape != (size, size) or eta.shape != (size,) or not (np.isfinite(lam).all() and np.isfinite(eta).all()):
