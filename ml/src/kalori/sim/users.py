@@ -33,6 +33,7 @@ class Portion(NamedTuple):
     grams: float
     geometry: Mapping
     embedding: np.ndarray
+    image_id: int | None = None  # havuzdaki satır (aynı görüntünün tekrarını k-NN belleğinden dışlamak için)
 
 
 @dataclass(frozen=True)

@@ -55,7 +55,12 @@ void main() {
         expect(p.hi90G, closeTo((want['hi90_g'] as num).toDouble(), 1e-6), reason: 'adım $i hi90_g');
         expect(p.nUserLabels, want['n_user_labels'], reason: 'adım $i n_user_labels');
         expect(p.sliderStart, SliderStart.posterior);
-        expect(p.knnMeanG, isNull);
+        final wantKnn = want['knn_mean_g'] as num?;
+        if (wantKnn == null) {
+          expect(p.knnMeanG, isNull, reason: 'adım $i knn');
+        } else {
+          expect(p.knnMeanG, closeTo(wantKnn.toDouble(), 1e-6), reason: 'adım $i knn_mean_g');
+        }
       }
     }
   });

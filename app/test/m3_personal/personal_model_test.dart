@@ -46,12 +46,14 @@ void main() {
 
     final state = jsonDecode(jsonEncode(model.toJson())) as Map<String, Object?>; // SQLite'tan geçmiş gibi
     expect(state['type'], 'm3_personal');
-    expect(state['version'], 1);
+    expect(state['version'], 2);
+    expect(((state['memory']! as Map)['items']! as List).length, 6); // 6 slider_moved etiketi belleğe girdi
     final fresh = PersonalPortionModel(model.assets)..restore(state);
     final again = fresh.posterior(4, _cls(), _plain);
     expect(again.meanG, closeTo(after.meanG, 1e-9));
     expect(again.logStd, closeTo(after.logStd, 1e-12));
     expect(again.nUserLabels, 6);
+    expect(again.knnMeanG, closeTo(after.knnMeanG!, 1e-9)); // bellek de gidip geldi
   });
 
   test('tanınmayan ya da bozuk durum hata fırlatmaz, modeli sıfırlar', () {
@@ -201,5 +203,112 @@ void main() {
     final none = buildX(_noPlate, _cls().embedding, a.pca, a.refs);
     expect(none.sublist(0, 3), [0.0, 0.0, 0.0]);
     expect(none.sublist(11), [0.0, 0.0, 0.0]);
+  });
+
+  group('k-NN belleği', () {
+    test('ilk etiketten önce komşu yok; etiketten sonra aynı görüntü komşu olur ve tahmini çeker', () {
+      final before = model.posterior(4, _cls(), _plain);
+      expect(before.knnMeanG, isNull);
+      model.update(4, _cls(), _plain, before.meanG * 2, LabelType.weighed);
+      final after = model.posterior(4, _cls(), _plain);
+      expect(after.knnMeanG, closeTo(before.meanG * 2, 1e-6));
+      expect(after.meanG, greaterThan(before.meanG));
+      expect(after.meanG, lessThan(before.meanG * 2 * 1.0001));
+      expect(model.posterior(5, _cls(), _plain).knnMeanG, isNull); // başka sınıfa sızmaz
+    });
+
+    test('slider_untouched etiketi belleğe girmez (kendi tahminimizin yankısı) ama Bayes öğrenir', () {
+      model.update(4, _cls(), _plain, 400.0, LabelType.sliderUntouched);
+      final p = model.posterior(4, _cls(), _plain);
+      expect(p.knnMeanG, isNull);
+      expect(p.nUserLabels, 1);
+    });
+
+    test('bozuk embedding update\'i durumu hiç değiştirmeden reddeder', () {
+      final zero = ClassifierOutput(
+        topk: const [TopK(0, 1.0)],
+        embedding: List<double>.filled(ClassifierOutput.embeddingDim, 0.0),
+        temperature: 1.0,
+        modelId: 'test',
+      );
+      final before = jsonEncode(model.toJson());
+      expect(() => model.update(4, zero, _plain, 200.0, LabelType.sliderMoved), throwsArgumentError);
+      expect(jsonEncode(model.toJson()), before);
+    });
+
+    test('sıfır embedding ile sorgu k-NN\'siz posterior verir (atmaz)', () {
+      model.update(4, _cls(), _plain, 300.0, LabelType.weighed);
+      final zero = ClassifierOutput(
+        topk: const [TopK(0, 1.0)],
+        embedding: List<double>.filled(ClassifierOutput.embeddingDim, 0.0),
+        temperature: 1.0,
+        modelId: 'test',
+      );
+      expect(model.posterior(4, zero, _plain).knnMeanG, isNull);
+    });
+
+    test('v1 durumu ve geçersiz/yabancı sınıflı bellek restore\'da her şeyi sıfırlar', () {
+      model.update(4, _cls(), _plain, 300.0, LabelType.weighed);
+      Map<String, Object?> copy() => (jsonDecode(jsonEncode(model.toJson())) as Map).cast<String, Object?>();
+      final v1 = copy()..['version'] = 1;
+      final noMemory = copy()..remove('memory');
+      final foreignClass = copy();
+      ((((foreignClass['memory']! as Map)['items']! as List)[0]) as List)[0] = 9999;
+      final nanMemory = copy();
+      ((((nanMemory['memory']! as Map)['items']! as List)[0]) as List)[3] = double.nan;
+      for (final bad in [v1, noMemory, foreignClass, nanMemory]) {
+        final m = PersonalPortionModel(model.assets);
+        m.update(2, _cls(), _plain, 150.0, LabelType.weighed);
+        expect(() => m.restore(bad), returnsNormally);
+        final p = m.posterior(4, _cls(), _plain);
+        expect(p.nUserLabels, 0, reason: '$bad');
+        expect(p.knnMeanG, isNull);
+        expect(m.posterior(2, _cls(), _plain).knnMeanG, isNull); // önceki bellek de gitti
+      }
+    });
+
+    test('bellek sınıf başına sınırlıdır (20); durum JSON\'u sınırsız büyümez', () {
+      for (var i = 0; i < 60; i++) {
+        model.update(4, _cls(), _plain, 200.0 + i, LabelType.sliderMoved);
+      }
+      final items = ((model.toJson()['memory']! as Map)['items']! as List);
+      expect(items.length, 20);
+    });
+
+    test('taban altı embedding update\'i hiçbir şeyi yazmadan reddeder (Bayes + bellek atomik)', () {
+      final tiny = ClassifierOutput(
+        topk: const [TopK(0, 1.0)],
+        embedding: List<double>.filled(ClassifierOutput.embeddingDim, 1e-200),
+        temperature: 1.0,
+        modelId: 'test',
+      );
+      final before = jsonEncode(model.toJson());
+      expect(() => model.update(4, tiny, _plain, 200.0, LabelType.sliderMoved), throwsArgumentError);
+      expect(jsonEncode(model.toJson()), before);
+    });
+
+    test('bellek boyutu embedding boyutuna uymuyorsa restore her şeyi sıfırlar', () {
+      model.update(4, _cls(), _plain, 300.0, LabelType.weighed);
+      final state = (jsonDecode(jsonEncode(model.toJson())) as Map).cast<String, Object?>();
+      final row = (((state['memory']! as Map)['items']! as List)[0]) as List;
+      row[1] = [1.0, 0.0, 0.0]; // 3 boyutlu: 768 değil
+      final m = PersonalPortionModel(model.assets);
+      expect(() => m.restore(state), returnsNormally);
+      final p = m.posterior(4, _cls(), _plain);
+      expect(p.nUserLabels, 0);
+      expect(p.knnMeanG, isNull);
+    });
+
+    test('NaN embedding ile posterior atmaz ve k-NN\'siz döner', () {
+      model.update(4, _cls(), _plain, 300.0, LabelType.weighed);
+      final nan = ClassifierOutput(
+        topk: const [TopK(0, 1.0)],
+        embedding: List<double>.filled(ClassifierOutput.embeddingDim, double.nan),
+        temperature: 1.0,
+        modelId: 'test',
+      );
+      expect(() => model.posterior(4, nan, _plain), returnsNormally);
+      expect(model.posterior(4, nan, _plain).knnMeanG, isNull);
+    });
   });
 }

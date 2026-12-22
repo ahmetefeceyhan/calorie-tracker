@@ -29,6 +29,20 @@ def project(embedding: np.ndarray, pca: Mapping) -> np.ndarray:
     return np.asarray(pca["components"]) @ (np.asarray(embedding) - np.asarray(pca["mean"]))
 
 
+def plate_usable(geometry: Mapping) -> bool:
+    """Tabak bulundu ve alan oranı ile çap sonlu/pozitif mi (sözleşme bunu dışlar). Değilse tabak bulunmamış sayılır:
+    NaN x'e girip kullanıcı durumunu kalıcı bozmasın. k-NN alanı da aynı kuralla kullanır. Dart portu aynısını yapar."""
+    area_ratio, diameter = geometry.get("log_area_ratio"), geometry.get("plate_diameter_cm")
+    return bool(
+        geometry["plate_found"]
+        and area_ratio is not None
+        and math.isfinite(area_ratio)
+        and diameter is not None
+        and math.isfinite(diameter)
+        and diameter > 0
+    )
+
+
 def build_x(
     geometry: Mapping,
     embedding: np.ndarray,
@@ -38,17 +52,7 @@ def build_x(
 ) -> np.ndarray:
     """`geometry`: contracts/geometry_features.schema.json sözlüğü; `embedding`: M1'in 768'lik çıktısı.
     `volume_refs`: (log_volume_ratio, depth_log_area_ratio) için merkezleme değerleri (m3_priors.json)."""
-    # Tabak bulundu ama alan oranı ya da çap yoksa/sonlu değilse (sözleşme bunu dışlar) tabak bulunmamış sayılır;
-    # NaN x'e girip kullanıcı durumunu kalıcı bozmasın. Dart portu aynısını yapar.
-    area_ratio, diameter = geometry.get("log_area_ratio"), geometry.get("plate_diameter_cm")
-    found = bool(
-        geometry["plate_found"]
-        and area_ratio is not None
-        and math.isfinite(area_ratio)
-        and diameter is not None
-        and math.isfinite(diameter)
-        and diameter > 0
-    )
+    found = plate_usable(geometry)
     area = 0.0
     if found:
         area = log_area_cm2(geometry["log_area_ratio"], geometry["plate_diameter_cm"]) - log_area_ref

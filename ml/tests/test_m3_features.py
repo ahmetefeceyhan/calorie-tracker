@@ -56,3 +56,12 @@ def test_a_non_finite_area_or_a_bad_diameter_counts_as_plate_not_found():
     for bad in ({"log_area_ratio": float("nan")}, {"log_area_ratio": float("inf")}, {"plate_diameter_cm": 0.0}):
         x = build_x({**FOUND, **VOLUME, **bad}, EMB, PCA, 0.0)
         assert np.isfinite(x).all() and x[:3].tolist() == [0.0, 0.0, 0.0] and x[-3:].tolist() == [0.0, 0.0, 0.0]
+
+
+def test_knn_area_uses_the_same_plate_rule_as_build_x():
+    from kalori.m3_personal.model import knn_area
+
+    base = {"plate_found": True, "container": "plate", "log_area_ratio": -1.0, "plate_diameter_cm": 26.0}
+    assert knn_area(base) == -1.0
+    for broken in ({"plate_diameter_cm": 0.0}, {"plate_diameter_cm": float("nan")}, {"plate_diameter_cm": None}):
+        assert knn_area({**base, **broken}) is None  # build_x de tabak yok sayar

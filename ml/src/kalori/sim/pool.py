@@ -28,12 +28,15 @@ def pool_from_rows(rows: Iterable[tuple], table: dict[str, ClassSource]) -> list
 
     Bir FPB sınıfı iki Türk sınıfına eşlenmişse (ör. golubcy) satır ikisine de girer.
     """
+    # Görüntü kimliği embedding'den: aynı fotoğrafın birden çok etiket satırı aynı kimliği alır (sızıntı dışlaması
+    # satıra değil görüntüye bağlı olmalı).
+    ids: dict[bytes, int] = {}
     targets: dict[str, list[int]] = {}
     for class_id, source in enumerate(table.values()):
         for name in source.fpb:
             targets.setdefault(name, []).append(class_id)
     portions = [
-        Portion(class_id, grams, geometry, embedding)
+        Portion(class_id, grams, geometry, embedding, ids.setdefault(embedding.tobytes(), len(ids)))
         for name, grams, geometry, embedding in rows
         for class_id in targets.get(name, [])
     ]

@@ -5,6 +5,7 @@ from kalori.m3_personal.bayes import ClassPrior, PersonalGramModel
 from kalori.sim.run_learning_curve import (
     METHODS,
     ClassMedian,
+    KnnPersonal,
     RunningMedian,
     curve_table,
     paired_gain,
@@ -15,7 +16,10 @@ from kalori.sim.run_learning_curve import (
 from kalori.sim.users import Portion, make_users
 
 GEOMETRY = {"plate_found": True, "container": "plate", "log_area_ratio": -1.0, "plate_diameter_cm": 26.0}
-POOL = [Portion(c, g, GEOMETRY, np.zeros(4)) for c in (0, 1, 2) for g in (100.0, 160.0, 250.0, 400.0) for _ in range(5)]
+POOL = [
+    Portion(c, g, GEOMETRY, np.random.default_rng(i).normal(size=4), i)
+    for i, (c, g, _) in enumerate((c, g, k) for c in (0, 1, 2) for g in (100.0, 160.0, 250.0, 400.0) for k in range(5))
+]
 PRIORS = [ClassPrior(np.log(200.0), np.zeros(14), v) for v in (0.5, 0.5, 0.2)]
 USERS = make_users(6, [0, 1, 2], seed=3)
 
@@ -159,3 +163,54 @@ def test_the_shipped_priors_have_no_beta_so_class_median_equals_the_general_mode
 def test_write_csv_rejects_empty_rows(tmp_path):
     with pytest.raises(ValueError):
         write_csv(tmp_path / "x.csv", [])
+
+
+def _portion(image_id, emb=(1.0, 0.0, 0.0, 0.0), grams=300.0):
+    return Portion(0, grams, GEOMETRY, np.array(emb), image_id)
+
+
+def test_the_same_image_never_finds_its_own_earlier_label_in_the_knn_memory():
+    model = KnnPersonal(PRIORS)
+    first = _portion(image_id=5)
+    x = features(first)
+    model.update_for(first, x, 300.0, "weighed")
+    assert model.posterior_for(first, x)["knn_mean_g"] is None  # aynı görüntü tekrarı: dışlanır
+    other = _portion(image_id=6)  # aynı embedding ama başka görüntü: komşu olabilir
+    assert model.posterior_for(other, x)["knn_mean_g"] == pytest.approx(300.0)
+
+
+def test_a_meal_without_a_plate_queries_the_memory_without_area():
+    from kalori.m3_personal.model import knn_area
+
+    assert knn_area(GEOMETRY) == -1.0
+    assert knn_area({**GEOMETRY, "plate_found": False}) is None
+    assert knn_area({**GEOMETRY, "log_area_ratio": float("nan")}) is None
+    assert knn_area({**GEOMETRY, "log_area_ratio": None}) is None
+
+
+def test_knn_methods_are_part_of_the_experiment_and_pair_with_the_others():
+    assert {"personal_knn", "personal_resid_knn"} <= set(METHODS)
+    runs = {name: run_method(name, PRIORS, USERS[2], POOL, 30, features) for name in METHODS}
+    assert len({tuple(r.n_labels for r in recs) for recs in runs.values()}) == 1
+
+
+def test_the_knn_model_refuses_portions_without_an_image_id_instead_of_leaking_silently():
+    model = KnnPersonal(PRIORS)
+    anonymous = Portion(0, 300.0, GEOMETRY, np.ones(4))
+    with pytest.raises(ValueError):
+        model.posterior_for(anonymous, features(anonymous))
+    with pytest.raises(ValueError):
+        model.update_for(anonymous, features(anonymous), 300.0, "weighed")
+
+
+def test_when_every_meal_repeats_the_same_image_knn_never_engages_so_it_equals_plain_personal():
+    one_image = [Portion(c, 200.0, GEOMETRY, np.random.default_rng(c).normal(size=4), c) for c in (0, 1, 2)]
+    with_knn = run_method("personal_knn", PRIORS, USERS[0], one_image, 25, features)
+    without = run_method("personal", PRIORS, USERS[0], one_image, 25, features)
+    assert [r.predicted_g for r in with_knn] == [r.predicted_g for r in without]  # sızıntı olsaydı farklı olurdu
+
+
+def test_knn_changes_predictions_when_images_differ():
+    with_knn = run_method("personal_knn", PRIORS, USERS[0], POOL, 30, features)
+    without = run_method("personal", PRIORS, USERS[0], POOL, 30, features)
+    assert [r.predicted_g for r in with_knn] != [r.predicted_g for r in without]

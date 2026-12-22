@@ -58,14 +58,21 @@ def run_user(
     features: Callable[[Portion], np.ndarray],
 ) -> list[Record]:
     records = []
+    uses_portion = getattr(
+        model, "uses_portion", False
+    )  # açık bayrak: ad yazım hatası sessizce dışlamasız yola düşmesin
     for i, portion in enumerate(meal_stream(user, pool, meals)):
         x = features(portion)
-        p = model.posterior(portion.class_id, x)
+        # k-NN'li modeller porsiyonun kendisini (embedding, alan, görüntü kimliği) ister
+        p = model.posterior_for(portion, x) if uses_portion else model.posterior(portion.class_id, x)
         records.append(
             Record(portion.class_id, p["n_user_labels"], portion.grams, p["mean_g"], p["lo90_g"], p["hi90_g"])
         )
         grams, kind = user.label(p["mean_g"], portion.grams, meal=i)
-        model.update(portion.class_id, x, grams, kind)
+        if uses_portion:
+            model.update_for(portion, x, grams, kind)
+        else:
+            model.update(portion.class_id, x, grams, kind)
     return records
 
 
