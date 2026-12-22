@@ -7,6 +7,8 @@ Dart karşılığı: app/lib/m4_policy/bandit.dart
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 
 ACTIONS = ["auto_accept_top1", "show_topk", "ask_plate", "slider_narrow", "slider_wide", "quick_log"]
@@ -58,6 +60,7 @@ class LinTS:
         lam: float = 1.0,
         seed=None,
         rules: dict | None = None,
+        normal: Callable[[], float] | None = None,
     ):
         self.actions, self.v, self.warmup = list(actions), v, warmup
         self.rules = rules or {}  # ısınmada kullanılan kural eşikleri (m4.yaml: rules)
@@ -65,6 +68,16 @@ class LinTS:
         self.f = {a: np.zeros(d) for a in self.actions}
         self.t = 0
         self.rng = np.random.default_rng(seed)
+        # standart normal kaynağı; testlerde/golden'da dışarıdan verilir (Dart portu aynı değerlerle aynı kararı verir)
+        self.normal = normal or (lambda: float(self.rng.standard_normal()))
+
+    def sample_theta(self, action: str, z: np.ndarray | None = None) -> np.ndarray:
+        """θ ~ N(B⁻¹f, v²B⁻¹): θ = B⁻¹f + v·chol(B⁻¹)·z. `z` verilmezse `self.normal` ile çekilir."""
+        binv = np.linalg.inv(self.B[action])
+        binv = (binv + binv.T) / 2
+        if z is None:
+            z = np.array([self.normal() for _ in range(len(binv))])
+        return binv @ self.f[action] + self.v * (np.linalg.cholesky(binv) @ z)
 
     def select(self, ctx: dict) -> tuple[str, str]:
         """(eylem, kaynak). Isınma süresince kural politikası; güvenli keşif."""
@@ -73,9 +86,7 @@ class LinTS:
         x = context_vector(ctx)
         best, best_val = None, -np.inf
         for a in self.actions:
-            Binv = np.linalg.inv(self.B[a])
-            theta = self.rng.multivariate_normal(Binv @ self.f[a], self.v**2 * Binv)
-            val = x @ theta
+            val = x @ self.sample_theta(a)
             if val > best_val:
                 best, best_val = a, val
         return best, "bandit"
