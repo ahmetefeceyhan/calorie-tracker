@@ -58,6 +58,9 @@ class ClassPrior:
     var: float  # popülasyon artık varyansı (log-gram)
 
 
+UPDATE_NOISES = ("class", "resid")
+
+
 class PersonalGramModel:
     def __init__(
         self,
@@ -68,7 +71,13 @@ class PersonalGramModel:
         noise_var_weighed=0.005,
         weak_label_var=0.16,
         class_var_base=0.18,
+        update_noise: str = "class",
     ):
+        if update_noise not in UPDATE_NOISES:
+            raise ValueError(f"update_noise {UPDATE_NOISES} değerlerinden biri olmalı: {update_noise!r}")
+        # "class": güncelleme gürültüsü = etiket gürültüsü + sınıf varyansı·küçülme (Dart portu ve golden bu).
+        # "resid": sınıf varyansı yerine tabak-içi artık varyans (öncülün kullanıcı payı iki kez sayılmaz; G-007).
+        self.update_noise = update_noise
         self.priors = priors
         self.C = len(priors)
         # Öncülü geniş sınıfta belirsizliğin fazlası "bu kullanıcının bu sınıftaki sapması" sayılır: bilgi az olduğu
@@ -118,5 +127,6 @@ class PersonalGramModel:
 
     def update(self, c: int, x: np.ndarray, grams: float, label_type: str = "slider_moved") -> None:
         y = np.log(grams) - self._pop(c, x)
-        self.user.update(self._e(c), y, self.noise[label_type] + self.priors[c].var * self._shrink(c))
+        spread = self.priors[c].var if self.update_noise == "class" else self.resid_var[c]
+        self.user.update(self._e(c), y, self.noise[label_type] + spread * self._shrink(c))
         self.n_labels[c] += 1
