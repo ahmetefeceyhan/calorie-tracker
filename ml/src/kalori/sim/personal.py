@@ -35,12 +35,19 @@ class Record(NamedTuple):
     hi90_g: float
 
 
-def load_assets(assets: Path = ASSETS) -> tuple[list[ClassPrior], dict, float]:
-    """(sınıf öncülleri, PCA, log alan referansı) — cihazın okuduğu dosyalardan."""
+class Refs(NamedTuple):
+    """x'in merkezleme değerleri (m3_priors.json)."""
+
+    log_area: float
+    volume: tuple[float, float]  # (log_volume_ratio, depth_log_area_ratio)
+
+
+def load_assets(assets: Path = ASSETS) -> tuple[list[ClassPrior], dict, Refs]:
+    """(sınıf öncülleri, PCA, x referansları) — cihazın okuduğu dosyalardan."""
     priors = json.loads((assets / "m3_priors.json").read_text(encoding="utf-8"))
     pca = json.loads((assets / "m3_pca.json").read_text(encoding="utf-8"))
     classes = [ClassPrior(c["mu"], np.array(c["beta"]), c["var"]) for c in priors["classes"]]
-    return classes, pca, priors["log_area_ref"]
+    return classes, pca, Refs(priors["log_area_ref"], (priors["log_volume_ref"], priors["depth_log_area_ref"]))
 
 
 def run_user(
@@ -92,12 +99,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args(argv)
 
-    priors, pca, log_area_ref = load_assets()
+    priors, pca, refs = load_assets()
     pool = load_pool()
     class_ids = sorted({p.class_id for p in pool})
 
     def features(portion: Portion) -> np.ndarray:
-        return build_x(portion.geometry, portion.embedding, pca, log_area_ref)
+        return build_x(portion.geometry, portion.embedding, pca, refs.log_area, refs.volume)
 
     for title, habit_scale in (("alışkanlığı olan kullanıcılar", 1.0), ("kontrol (alışkanlık yok)", 0.0)):
         users = make_users(args.users, class_ids, seed=args.seed, habit_scale=habit_scale, anchoring=args.anchoring)

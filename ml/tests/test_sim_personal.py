@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from kalori.m3_personal.bayes import ClassPrior, PersonalGramModel
+from kalori.m3_personal.features import FEATURE_NAMES
 from kalori.sim.personal import load_assets, run_user, summarize
 from kalori.sim.users import Portion, VirtualUser
 
@@ -47,6 +48,6 @@ def test_summary_reports_error_and_coverage_per_label_count():
 
 
 def test_committed_assets_load_into_the_model():
-    priors, pca, log_area_ref = load_assets()
-    assert len(priors) == 25 and priors[0].beta.shape == (11,)
-    assert len(pca["mean"]) == 768 and np.isfinite(log_area_ref)
+    priors, pca, refs = load_assets()
+    assert len(priors) == 25 and priors[0].beta.shape == (len(FEATURE_NAMES),)
+    assert len(pca["mean"]) == 768 and np.isfinite(refs.log_area) and np.isfinite(refs.volume).all()
