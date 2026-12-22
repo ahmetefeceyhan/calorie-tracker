@@ -310,6 +310,46 @@ def _dedupe(cands: list[Ellipse]) -> list[Ellipse]:
     return keep
 
 
+MULTI_REL_SCORE = 0.5  # çoklu tabak (#36): ek tabağın puanı en iyinin en az bu kadarı
+MULTI_REL_AREA = 0.15  # ve alanı en iyinin en az bu kadarı (bardak altlığı, kaşık kıvrımı vb. elenir)
+MAX_PLATES = 4
+
+
+def _inside(e: Ellipse, x: float, y: float) -> bool:
+    ang = np.radians(e.angle)
+    dx, dy = x - e.cx, y - e.cy
+    u, v = dx * np.cos(ang) + dy * np.sin(ang), -dx * np.sin(ang) + dy * np.cos(ang)
+    return (u / max(e._w, 1e-6)) ** 2 + (v / max(e._h, 1e-6)) ** 2 <= 1
+
+
+def select_plates(cands: list[Ellipse]) -> list[Ellipse]:
+    """#36: puana göre sıralı adaylardan birbirinden ayrı kaplar. İlki her zaman en iyi aday (tek tabaklı akışla
+    aynı). Ek aday, puanı ve alanı yeterliyse ve seçilenlerle iç içe değilse (merkezi diğerinin içinde değil) alınır:
+    kasenin iç çeperi ve aynı tabağın ikinci elipsi böylece elenir."""
+    out: list[Ellipse] = []
+    for e in cands:
+        if len(out) >= MAX_PLATES:
+            break
+        if out and (e.score < MULTI_REL_SCORE * out[0].score or e.area < MULTI_REL_AREA * out[0].area):
+            continue
+        if any(_inside(k, e.cx, e.cy) or _inside(e, k.cx, k.cy) for k in out):
+            continue
+        out.append(e)
+    return out
+
+
+def plate_box(e: Ellipse, H: int, W: int, margin: float = 0.08) -> tuple[int, int, int, int]:
+    """Elipsi saran eksen hizalı kutu (x0, y0, x1, y1), her yana çapın [margin] katı pay; görüntüye kırpılmış.
+    Uygulama bu kutuyu kırpıp M1'e verir (her kaptaki yemek ayrı sınıflandırılır)."""
+    ang = np.radians(e.angle)
+    hw = np.hypot(e._w * np.cos(ang), e._h * np.sin(ang))
+    hh = np.hypot(e._w * np.sin(ang), e._h * np.cos(ang))
+    pad = margin * 2 * e.a
+    x0, x1 = int(np.floor(e.cx - hw - pad)), int(np.ceil(e.cx + hw + pad))
+    y0, y1 = int(np.floor(e.cy - hh - pad)), int(np.ceil(e.cy + hh + pad))
+    return max(x0, 0), max(y0, 0), min(x1, W), min(y1, H)
+
+
 def _inner_rim(cands: list[Ellipse], plate: Ellipse, img_bgr: np.ndarray) -> Ellipse | None:
     """Tabakla eş merkezli, belirgin biçimde küçük ikinci elips = kase iç çeperi. Yuvarlak yemek (simit, domates)
     de böyle bir elips verir; ayırt etmek için: çeperde iki yanın rengi aynıdır (aynı malzeme), yemekte değildir."""
@@ -453,6 +493,28 @@ def extract(
     out["latency_ms"] = (time.perf_counter() - t0) * 1000
     if return_debug:
         return out, {"mask": m, "plate": plate, "candidates": cands, "food_rel_size": food_px / (H * W)}
+    return out
+
+
+def extract_plates(img_bgr: np.ndarray, cands: list[Ellipse] | None = None) -> list[dict]:
+    """#36: görüntüdeki her ayrı kap için geometri; ilki [extract]'ın tabağı. Her öğe: ellipse, box (x0, y0, x1, y1;
+    M1 için kırpma), container, log_area_ratio, plate_rel_size, tilt_deg. Tabak yoksa boş liste."""
+    H, W = img_bgr.shape[:2]
+    if cands is None:
+        cands = find_plate(img_bgr, return_all=True)
+    out = []
+    for p in select_plates(cands):
+        m = food_mask(img_bgr, p)
+        out.append(
+            {
+                "ellipse": {"cx": p.cx, "cy": p.cy, "a": p.a, "b": p.b, "angle_deg": p.angle},
+                "box": plate_box(p, H, W),
+                "container": "bowl" if _inner_rim(cands, p, img_bgr) is not None else "plate",
+                "log_area_ratio": float(np.log(max(float(m.sum()), 1.0) / p.area)),
+                "plate_rel_size": p.area / (H * W),
+                "tilt_deg": tilt_deg(p),
+            }
+        )
     return out
 
 
