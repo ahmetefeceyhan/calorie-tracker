@@ -1,6 +1,6 @@
 """M2 golden: Python ↔ Dart portu (app/lib/m2_geometry) aynı görüntüde aynı özellikleri vermeli (#30).
 
-Üretir: contracts/examples/m2_scene_{plate,bowl,none,tray,napkin}.png + contracts/examples/m2_geometry_golden.json
+Üretir: contracts/examples/m2_scene_{plate,bowl,none,tray,napkin,multi}.png + contracts/examples/m2_geometry_golden.json
   cd ml && python tests/make_m2_golden.py
 features.py değişirse yeniden çalıştırın; tests/test_m2.py::test_golden_up_to_date eskiyse uyarır.
 """
@@ -13,9 +13,9 @@ import cv2
 
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
-from m2_scenes import scene  # noqa: E402
+from m2_scenes import multi_scene, scene  # noqa: E402
 
-from kalori.m2_geometry.features import extract  # noqa: E402
+from kalori.m2_geometry.features import extract, extract_plates  # noqa: E402
 
 EXAMPLES = HERE.parent.parent / "contracts" / "examples"
 GOLDEN = EXAMPLES / "m2_geometry_golden.json"
@@ -26,6 +26,7 @@ SCENES = [
     ("none", "none", 0, 0.30, 9, False),
     ("tray", "plate", 25, 0.30, 10, True),  # tepsi kenarı tabak sanılmamalı (FPB, #21)
     ("napkin", "plate", 30, 0.30, 11, "napkin"),  # tabağa değen peçete: yay parçalarından elips (FPB, #21)
+    ("multi", "multi", 30, 0.0, 12, False),  # #36: yan yana üç kap (tabak, kase, tabak)
 ]
 # Dart tarafı GrabCut'ın rastgele başlangıcını tohumlayamıyor (bkz. features._grabcut) → maske birkaç piksel oynar.
 TOLERANCE = {
@@ -36,20 +37,31 @@ TOLERANCE = {
     "log_area_ratio": 0.05,
     "plate_rel_size_rel": 0.03,
     "food_rel_size_rel": 0.10,
+    "box_px": 3,
 }
 
 
 def compute(png: Path) -> dict:
-    f, dbg = extract(cv2.imread(str(png)), return_debug=True)
+    img = cv2.imread(str(png))
+    f, dbg = extract(img, return_debug=True)
     keep = ("plate_found", "container", "ellipse", "log_area_ratio", "plate_rel_size", "tilt_deg")
-    return {**{k: f[k] for k in keep}, "food_rel_size": dbg["food_rel_size"]}
+    plates = [
+        {k: p[k] for k in ("ellipse", "box", "container", "log_area_ratio", "tilt_deg")}
+        for p in extract_plates(img, dbg["candidates"])
+    ]
+    for p in plates:
+        p["box"] = list(p["box"])
+    return {**{k: f[k] for k in keep}, "food_rel_size": dbg["food_rel_size"], "plates": plates}
 
 
 def main() -> None:
     cases = []
     for name, kind, tilt, frac, seed, extra_kind in SCENES:
         extra = {"napkin": True} if extra_kind == "napkin" else {"tray": bool(extra_kind)}
-        img, _ = scene(kind, tilt, frac, seed=seed, size=(480, 640), **extra)
+        if kind == "multi":
+            img, _ = multi_scene(3, tilt, seed=seed, size=(480, 640))
+        else:
+            img, _ = scene(kind, tilt, frac, seed=seed, size=(480, 640), **extra)
         png = EXAMPLES / f"m2_scene_{name}.png"
         cv2.imwrite(str(png), img, [cv2.IMWRITE_PNG_COMPRESSION, 9])
         cases.append({"image": png.name, "expected": compute(png)})
