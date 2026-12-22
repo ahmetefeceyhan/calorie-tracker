@@ -103,7 +103,8 @@ def replay(golden: dict) -> list[dict]:
 def main() -> None:
     golden = scenario()
     golden["expected"] = replay(golden)
-    GOLDEN.write_text(json.dumps(golden, indent=1) + "\n", encoding="utf-8")
+    with GOLDEN.open("w", encoding="utf-8", newline="\n") as f:  # LF
+        f.write(json.dumps(golden, indent=1) + "\n")
     print(f"→ {GOLDEN}")
 
 

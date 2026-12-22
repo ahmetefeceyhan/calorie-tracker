@@ -15,7 +15,8 @@ def main() -> None:
     for o in g["observations"]:
         m.update(np.array(o["x"]), o["log_g"], g["noise_var"])
     g["expected"] = {"mean": m.mean.tolist(), "cov": m.cov.tolist()}
-    p.write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    with p.open("w", encoding="utf-8", newline="\n") as f:  # LF
+        f.write(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
     print(g["expected"])
 
 

@@ -50,7 +50,8 @@ def scenario() -> dict:
 
 
 def main() -> None:
-    GOLDEN.write_text(json.dumps(scenario(), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    with GOLDEN.open("w", encoding="utf-8", newline="\n") as f:  # LF
+        f.write(json.dumps(scenario(), ensure_ascii=False, indent=1) + "\n")
     print(f"yazıldı: {GOLDEN}")
 
 

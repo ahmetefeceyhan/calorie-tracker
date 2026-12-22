@@ -198,7 +198,8 @@ def _version(content: dict) -> str:
 
 
 def _write(path: Path, content: dict) -> None:
-    path.write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    with path.open("w", encoding="utf-8", newline="\n") as f:  # LF (Windows'ta CRLF yazılmasın)
+        f.write(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
 def _rounded(values: list, digits: int = 6) -> list:

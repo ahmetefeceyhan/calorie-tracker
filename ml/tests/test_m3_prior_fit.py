@@ -254,3 +254,11 @@ def test_typical_photo_vector_has_zero_volume_terms_and_pca_in_the_middle():
     typical = pf._typical_photos(data, {"a": None}, PCA, 5.0)["a"]
     assert typical[:3].tolist() == [1.0, 0.0, 0.0] and typical[11:].tolist() == [0.0, 0.0, 0.0]
     assert typical[3:11] == pytest.approx(emb[:8])
+
+
+def test_asset_writer_uses_lf_line_endings(tmp_path):
+    # Windows'ta Path.write_text "\n"i CRLF yapar; repo .gitattributes ile LF ister (sahte "değişti" farkı çıkmasın)
+    from kalori.m3_personal.prior_fit import _write
+
+    _write(tmp_path / "a.json", {"x": 1})
+    assert b"\r" not in (tmp_path / "a.json").read_bytes()
