@@ -61,4 +61,4 @@ cd app && flutter pub get && flutter test
 - [CONTRIBUTING.md](CONTRIBUTING.md) — branch, commit, PR kuralları
 
 ## Lisans
-Veri seti ve model lisansları kontrol edildikten sonra eklenecek (bkz. H6). Gemma model dosyaları Gemma kullanım şartlarına tabidir; depoya konmaz, ilk açılışta indirilir.
+Kod: MIT ([LICENSE](LICENSE)). Model ve veri dosyaları kendi lisanslarındadır: M3 öncülü Food Portion Benchmark'tan (CC BY-NC 4.0) türetildiği için uygulama şu hâliyle **ticari kullanıma kapalıdır**. Gemma model dosyaları Gemma kullanım şartlarına tabidir; depoya konmaz, ilk açılışta indirilir. Ayrıntı: [docs/LISANSLAR.md](docs/LISANSLAR.md).

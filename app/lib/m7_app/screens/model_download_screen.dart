@@ -124,7 +124,7 @@ class _ModelDownloadScreenState extends State<ModelDownloadScreen> {
                   OutlinedButton(
                     key: ModelDownloadScreen.continueKey,
                     onPressed: widget.onDone,
-                    child: Text(_allReady ? 'Devam' : 'Dil modeli olmadan devam et'),
+                    child: Text(_allReady ? 'Devam' : 'İsteğe bağlı modeller olmadan devam et'),
                   ),
               ],
             ),

@@ -1,5 +1,115 @@
-# m5 ajan
+# M5 — Ajan
 
 _Sahibi: Rol A_
 
-TODO
+Amaç: bir fotoğraftan günlüğe yazılmış öğüne en az soruyla ulaşmak. Ajan modülleri (M1 tanıma, M2 geometri, M3 kişisel
+gramaj modeli, M4 soru politikası, M6 besin tablosu) araç olarak çağırır ve kullanıcıya yalnızca politikanın gerekli
+gördüğü soruyu sorar. Kod: `app/lib/m5_agent/` (cihaz), `ml/src/kalori/m5_agent/` (LLM verisi ve değerlendirme).
+
+## Tasarım: iki katman
+
+1. **Durum makinesi (`StateMachineAgent`)**: deterministik, **varsayılan yol**. Uygulamanın her akışı dil modeli
+   olmadan bununla tamamlanır.
+2. **LLM ajanı (`LlmAgent`, FunctionGemma 270M)**: yalnızca kullanıcı **serbest metin** yazdığında devreye girer
+   ("pilav olması lazım", "dün akşam yarısını yedim"). Metni araç çağrılarına çevirir. Her başarısızlıkta durum makinesi
+   kaldığı yerden devam eder.
+
+Gerekçe: 270M parametreli bir modelin araç çağrısı hatası yapması beklenir ve cihazda yükleme/bellek sorunları olabilir.
+Akışın tamamını LLM'e bırakmak, en kötü durumda uygulamayı kullanılamaz yapardı. Bu tasarımda LLM'in en kötü hâli
+"metin anlaşılmadı, yazılı soruya geç"tir.
+
+## Araçlar
+
+İki katman **aynı araçları** çağırır: `contracts/tools.json` (8 araç: `classify_image`, `measure_geometry`,
+`estimate_grams`, `show_topk`, `ask_user`, `lookup_nutrition`, `log_meal`, `update_personal_model`).
+Dart arayüzü `AgentTools` (`tools.dart`). Ad ve zorunlu parametrelerin `tools.json` ile aynı olduğu
+`tools_contract_test.dart`'ta denetlenir.
+
+## Durum makinesi
+
+1. `classify_image` + `measure_geometry` + top-1 için `estimate_grams` → M4 politikası bir eylem seçer
+   (bağlam: top-1 olasılığı, top-1/top-2 farkı, tabak bulundu mu, M3 `log_std`, `past_corrections`).
+2. **Sınıf adımı:**
+   - `show_topk`: kullanıcı başka sınıf seçerse yeniden tahmin; "hiçbiri" seçerse serbest metin yolu.
+   - `auto_accept_top1`: sormadan kabul.
+   - `ask_plate`: tabak çapı sorulur, geometri ve tahmin yeniden hesaplanır.
+3. **Gramaj adımı** (`gramStep`, `ml/configs/m4.yaml` kurallarıyla aynı eşikler):
+   - tabak yoksa → geniş slider;
+   - `log_std` < 0,10 → `quick_log` ("N g, kaydedeyim mi?", hayır → geniş slider);
+   - `log_std` > 0,35 → geniş slider, aksi hâlde dar slider.
+4. `log_meal` → `update_personal_model`: M3 etiketi (tabaktaki gram) ve M4 ödülü
+   (`r = −(0,05·dokunuş + 0,01·sn + |log hata| + sınıf düzeltmesi)`; Python ile aynı sayı, iki test paketinde).
+
+Slider'da anchoring önlemleri (`slider_screen.dart`):
+- Öncül tahmin zayıfsa (`slider_start == classPrior`) tahmin gösterilmez ve slider aralığın ortasında başlar.
+- Kullanıcı slider'ı oynatmadan kayıt kapalıdır.
+- "Tarttım" seçeneği etiketi `weighed` olarak işaretler.
+- Yenilen oran (1, ¾, ½, ¼) tabaktaki gramdan ayrı tutulur: günlüğe `gram × oran` yazılır, M3 tabaktaki gramı öğrenir.
+
+Her dalın bir testi var (`test/m5_agent/state_machine_test.dart`).
+
+## LLM katmanı ve düşme
+
+`LlmAgent` modeli `LlmBackend` arayüzünün arkasında tutar. Modele giden girdi, eğitim verisindeki bağlamla birebir aynı
+**tek satır JSON**dur (`AgentContext.toJson`, `agent_context.schema.json`): adaylar, seçili yemek ve gramajı, saat,
+tabak çapı. Python (`dialogs.context_prompt`) ve Dart aynı metni üretir.
+
+Modelin çıktısı uygulanmadan önce denetlenir. Aşağıdaki durumların hepsinde **durum makinesine düşülür** ve neden sayılır
+(`LlmStats`):
+
+| Neden | Ne zaman |
+|---|---|
+| `notLoaded` | model inmemiş ya da ayarlardan kapalı |
+| `loadError` | model dosyası açılamadı |
+| `timeout` | cevap 3 sn içinde gelmedi |
+| `error` | model hata fırlattı (ör. bellek) |
+| `invalidCall` | çağrı `tools.json`'a uymuyor (bilinmeyen araç/argüman, eksik zorunlu argüman, tip, enum, aralık) ya da bağlamla çelişiyor (adaylarda olmayan `class_id`, başka `photo_id`, okunamayan zaman) |
+| `noCall` | hiçbir araç çağrılmadı |
+| uygulanamaz | çağrı geçerli ama bu adımda anlamsız (ör. kullanıcı listeyi reddettikten sonra `show_topk`) |
+
+Şema denetimi Python'daki `dialogs.validate_call` ile aynı kurallardır. Elle yazılmış test setindeki her beklenen çağrı
+Dart doğrulayıcısından da geçer (`llm_agent_test.dart`).
+
+"Hiçbiri" sonrasında uygulanan çağrılar:
+- `log_meal(class_id, grams, eaten_fraction, timestamp)`: doğrudan kayıt.
+- `estimate_grams(class_id)`: o sınıfla yeniden tahmin, ardından gramaj adımı.
+- `lookup_nutrition(name)`: deterministik yol, LLM'in sadeleştirdiği adla ("gözlemeydi o" → "gözleme").
+
+Düşme senaryolarının hepsi sahte modelle test edildi (`llm_agent_test.dart`). Gerçek modelle cihazdaki düşme oranı #34'te
+ölçülecek.
+
+## Veri
+
+- **Test seti:** `data/m5_agent/dialogs_test.jsonl`, elle yazıldı, eğitimde kullanılmaz. 72 kayıt, 13 kategori:
+  | Kategori | Kayıt |
+  |---|---|
+  | `confirm`, `grams`, `fraction`, `time`, `addon`, `none` | 6'şar |
+  | `fraction_time` | 3 |
+  | `correct_known` | 10 |
+  | `correct_unknown` | 7 |
+  | `nutrition`, `alternatives`, `plate`, `unsure` | 4'er |
+
+  Kural tablosu: `docs/AJAN_DIYALOG.md`.
+- **Eğitim verisi:** `generate_dialogs.py`. Şablonlardan üretilir, ardından 7–8B açık bir modelle parafraz edilir.
+  - Yemek adları uygulamanın gösterdiği Türkçe adlardır (`contracts/class_names_tr.json`).
+  - Test setindeki bir cümleyle aynı iskelete sahip üretilmiş kayıtlar atılır (`dropped_test_overlap`).
+
+## Sonuçlar
+
+_Fine-tune'dan sonra doldurulacak (#28, Colab):_ `python -m kalori.m5_agent.evaluate` çıktısı, kategori başına geçersiz
+çıktı oranı, araç adı doğruluğu ve tam eşleşme. Fine-tune öncesi (temel FunctionGemma) ve sonrası yan yana.
+
+| | geçersiz çıktı | araç adı doğruluğu | tam eşleşme |
+|---|---|---|---|
+| FunctionGemma 270M (fine-tune öncesi) | — | — | — |
+| + LoRA (bizim veri) | — | — | — |
+
+_Cihaz ölçümleri (#34):_ ilk cevap süresi, bellek, gerçek kullanımda düşme oranı ve nedenleri.
+
+## Sınırlılıklar
+
+- LLM yalnızca "hiçbiri" sonrasındaki metni görüyor. Sonuç ekranında doğrudan metin kutusu (ör. "yarısını yedim")
+  henüz yok; bu, LLM'in en çok fayda sağlayacağı yer.
+- Bir çağrı dizisinin yalnızca **ilk** çağrısı uygulanıyor. Birden çok ek ("yanına yoğurt ve salata") için zincir
+  yürütme yok.
+- Zaman ifadeleri modelin hesabına bırakıldı (`now`'a göre). Yanlış tarih şemadan geçerse yanlış güne yazılabilir.

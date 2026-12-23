@@ -41,6 +41,13 @@ class ModelSpec {
   }
 }
 
+/// `manifest.json`'daki bilinen model kimlikleri.
+abstract final class ModelIds {
+  static const classifier = 'm1_classifier';
+  static const depth = 'm2_depth';
+  static const llm = 'm5_functiongemma';
+}
+
 class ModelManifest {
   static const asset = 'assets/models/manifest.json';
   final List<ModelSpec> models;

@@ -149,7 +149,7 @@ void main() {
       expect(done, 0);
       expect(find.text('Yeniden dene'), findsOneWidget);
       expect(find.textContaining('500'), findsOneWidget);
-      await tester.tap(find.text('Dil modeli olmadan devam et'));
+      await tester.tap(find.text('İsteğe bağlı modeller olmadan devam et'));
       expect(done, 1);
     });
 

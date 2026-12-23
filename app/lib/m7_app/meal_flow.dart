@@ -1,13 +1,15 @@
 import '../core/contracts.dart';
 import '../core/services.dart';
 import '../m5_agent/app_agent_tools.dart';
+import '../m5_agent/llm_agent.dart';
 import '../m5_agent/policy_context.dart';
 import '../m5_agent/state_machine.dart';
 import 'screen_interaction.dart';
 
 /// Bir fotoğraftan günlüğe yazılmış öğüne giden akış: fotoğrafı kaydeder, ajanı çalıştırır, öğünü döner.
 ///
-/// Ajan şimdilik yalnızca [StateMachineAgent]; FunctionGemma (#28) gelince serbest metin girişi buradan ona gider.
+/// Ajan [StateMachineAgent]; [llm] verilirse (#28, FunctionGemma inmişse) serbest metin önce ona gider, her başarısızlıkta
+/// durum makinesi devam eder. [className] LLM bağlamındaki yemek adlarıdır (`ClassNames.of`).
 class MealFlow {
   final AppServices services;
   final ScreenInteraction ui;
@@ -16,13 +18,20 @@ class MealFlow {
 
   MealFlow._(this.services, this.ui, this.tools, this.agent);
 
-  factory MealFlow(AppServices services, ScreenInteraction ui) {
+  factory MealFlow(
+    AppServices services,
+    ScreenInteraction ui, {
+    LlmAgent? llm,
+    String Function(int classId)? className,
+  }) {
     final tools = AppAgentTools(services: services, ui: ui, meals: services.meals);
     final agent = StateMachineAgent(
       tools,
       services.policy,
       corrections: (c) => pastCorrections(services.meals, c),
       onDecision: tools.recordDecision,
+      llm: llm,
+      className: className,
     );
     return MealFlow._(services, ui, tools, agent);
   }

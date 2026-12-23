@@ -32,6 +32,8 @@ dev_dependencies:
   sqflite_common_ffi: ^2.4.8
 
 flutter:
+  # Material ikon fontu uygulamaya paketlenir; yoksa Icons.* ekranda "?" kutusu olarak görünür.
+  uses-material-design: true
   assets:
     - assets/contracts/
     - assets/models/

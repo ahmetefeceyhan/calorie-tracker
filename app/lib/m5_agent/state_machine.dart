@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../core/contracts.dart';
 import '../core/ports.dart';
+import 'llm_agent.dart';
 import 'policy_context.dart';
 import 'tools.dart';
 
@@ -19,8 +20,10 @@ typedef AgentDecision = ({PolicyAction action, PolicyContext context});
 /// 3. Gramaj adımı: `quick_log` → "N g, kaydedeyim mi?" (hayır → geniş slider); `slider_narrow/wide` → slider.
 /// 4. `log_meal` → `update_personal_model` (M3 etiketi + M4 ödülü).
 ///
-/// Serbest metin yolu ("hiçbiri"): sınıf yok, M3 tahmini yok → `lookup_nutrition(name)`; bulunamazsa kullanıcıya
-/// besin değeri bilinmeden kaydedilsin mi diye sorulur; gramaj yazılı sorulur. M3 bu öğünden öğrenmez.
+/// Serbest metin yolu ("hiçbiri"): [llm] varsa metin önce ona gider ([_llmStep]): "pilav olması lazım" → o sınıfla
+/// yeniden tahmin, "yarısını yedim" → doğrudan kayıt, "gözlemeydi" → `lookup_nutrition("gözleme")`. LLM yoksa ya da
+/// düşerse ([LlmFallback]) deterministik yol: sınıf yok, M3 tahmini yok → `lookup_nutrition(name)`; bulunamazsa
+/// kullanıcıya besin değeri bilinmeden kaydedilsin mi diye sorulur; gramaj yazılı sorulur. M3 bu öğünden öğrenmez.
 ///
 /// [run] öğünün kimliğini döner; kullanıcı herhangi bir adımda iptal ederse null.
 class StateMachineAgent {
@@ -33,14 +36,32 @@ class StateMachineAgent {
   /// Politikanın kararı bildirilir; `update_personal_model` M4 ödülünü bununla verir.
   final void Function(AgentDecision decision)? onDecision;
 
+  /// Serbest metni araç çağrılarına çeviren LLM ajanı (#28). null = yalnızca deterministik yol.
+  final LlmAgent? llm;
+
+  /// LLM bağlamındaki yemek adları (uygulamada `ClassNames.of`).
+  final String Function(int classId) className;
+
+  /// Bağlamdaki `now`; testlerde sabitlenir.
+  final DateTime Function() clock;
+
   /// Gramaj adımının eşikleri (`ml/configs/m4.yaml` `rules` ile aynı).
   static const quickLogLogStd = 0.10, wideLogStd = 0.35;
 
   /// Yazılı gramaj sorusu en fazla bu kadar tekrarlanır; sonra öğün yazılmaz.
   static const maxGramAttempts = 3;
 
-  StateMachineAgent(this.tools, this.policy, {Future<double> Function(int classId)? corrections, this.onDecision})
-    : corrections = corrections ?? ((_) async => PastCorrections.p0);
+  StateMachineAgent(
+    this.tools,
+    this.policy, {
+    Future<double> Function(int classId)? corrections,
+    this.onDecision,
+    this.llm,
+    String Function(int classId)? className,
+    DateTime Function()? clock,
+  }) : corrections = corrections ?? ((_) async => PastCorrections.p0),
+       className = className ?? ((id) => 'Sınıf $id'),
+       clock = clock ?? DateTime.now;
 
   /// Sınıf belli olduktan sonra gramaj nasıl sorulacak (kural politikasının gramaj kısmı).
   static PolicyAction gramStep(GeometryFeatures geo, GramPosterior post) {
@@ -62,7 +83,17 @@ class StateMachineAgent {
     switch (action) {
       case PolicyAction.showTopk:
         final pick = await tools.showTopk(3);
-        if (pick.freeText != null) return _freeText(pick.freeText!);
+        if (pick.freeText != null) {
+          final viaLlm = await _llmStep(
+            pick.freeText!,
+            photoId: photoId,
+            cls: cls,
+            geo: geo,
+            classId: classId,
+            post: post,
+          );
+          return viaLlm == null ? _freeText(pick.freeText!) : viaLlm.call();
+        }
         if (pick.classId == null) return null; // iptal
         if (pick.classId != classId) {
           classId = pick.classId!;
@@ -92,8 +123,13 @@ class StateMachineAgent {
     return _log(classId: classId, grams: grams);
   }
 
-  Future<String> _log({int? classId, required double grams}) async {
-    final mealId = await tools.logMeal(classId: classId, grams: grams);
+  Future<String> _log({int? classId, required double grams, double eatenFraction = 1, DateTime? timestamp}) async {
+    final mealId = await tools.logMeal(
+      classId: classId,
+      grams: grams,
+      eatenFraction: eatenFraction,
+      timestamp: timestamp,
+    );
     await tools.updatePersonalModel(mealId);
     return mealId;
   }
@@ -106,6 +142,66 @@ class StateMachineAgent {
 
   Future<double?> _slider(SliderWidth width) async =>
       (await tools.askUser(AskKind.slider, sliderWidth: width) as num?)?.toDouble();
+
+  /// LLM'e sorar; uygulanabilir bir çağrı döndüyse öğünü tamamlayan adımı, düşerse null (→ deterministik yol).
+  /// İlk çağrı belirleyicidir: `log_meal` → kaydet; `estimate_grams` → o sınıfla yeniden tahmin + gramaj adımı;
+  /// `lookup_nutrition(name)` → deterministik yol LLM'in sadeleştirdiği adla. Diğer çağrılar bu adımda
+  /// anlamsızdır (ör. `show_topk`: kullanıcı zaten listeyi reddetti) → düşme sayılır.
+  Future<Future<String?> Function()?> _llmStep(
+    String text, {
+    required String photoId,
+    required ClassifierOutput cls,
+    required GeometryFeatures geo,
+    required int classId,
+    required GramPosterior post,
+  }) async {
+    final agent = llm;
+    if (agent == null) return null;
+    final ctx = AgentContext(
+      now: clock(),
+      photoId: photoId,
+      candidates: [
+        for (final t in cls.topk) AgentCandidate(classId: t.classId, name: className(t.classId), prob: t.prob),
+      ],
+      selected: AgentSelection(
+        classId: classId,
+        name: className(classId),
+        grams: post.meanG,
+        lo90G: post.lo90G,
+        hi90G: post.hi90G,
+      ),
+      plateDiameterCm: geo.plateDiameterCm,
+    );
+    final outcome = await agent.interpret(ctx, text);
+    if (outcome is! LlmCalls) return null;
+    final call = outcome.calls.first;
+    switch (call.tool) {
+      case AgentTool.logMeal:
+        final ts = call.string('timestamp');
+        return () => _log(
+          classId: call.classId,
+          grams: call.number('grams')!,
+          eatenFraction: call.number('eaten_fraction') ?? 1,
+          timestamp: ts == null ? null : parseLocalMinute(ts),
+        );
+      case AgentTool.estimateGrams:
+        final id = call.classId!;
+        return () async {
+          final p = await tools.estimateGrams(photoId, id);
+          final grams = switch (gramStep(geo, p)) {
+            PolicyAction.quickLog => await _quickLog(p),
+            PolicyAction.sliderNarrow => await _slider(SliderWidth.narrow),
+            _ => await _slider(SliderWidth.wide),
+          };
+          return grams == null ? null : _log(classId: id, grams: grams);
+        };
+      case AgentTool.lookupNutrition when call.string('name') != null:
+        return () => _freeText(call.string('name')!);
+      default:
+        agent.stats.unusable++;
+        return null;
+    }
+  }
 
   Future<String?> _freeText(String name) async {
     if (await tools.lookupNutrition(name: name) == null) {

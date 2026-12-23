@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "_not": "classes.json'daki klasör adı → ekranda ve ajan bağlamında görünen Türkçe ad. Uygulama (ClassNames) ve sentetik diyalog üretici (generate_dialogs) buradan okur. Eksik ad 'Sınıf N' ya da klasör adından türetilir.",
+  "names": {
+    "asure": "Aşure",
+    "baklava": "Baklava",
+    "biber_dolmasi": "Biber dolması",
+    "borek": "Börek",
+    "cig_kofte": "Çiğ köfte",
+    "enginar": "Enginar",
+    "et_sote": "Et sote",
+    "gozleme": "Gözleme",
+    "hamsi": "Hamsi",
+    "hunkar_begendi": "Hünkar beğendi",
+    "icli_kofte": "İçli köfte",
+    "ispanak": "Ispanak",
+    "izmir_kofte": "İzmir köfte",
+    "karniyarik": "Karnıyarık",
+    "kebap": "Kebap",
+    "kisir": "Kısır",
+    "kuru_fasulye": "Kuru fasulye",
+    "lahmacun": "Lahmacun",
+    "lokum": "Lokum",
+    "manti": "Mantı",
+    "mucver": "Mücver",
+    "pirinc_pilavi": "Pirinç pilavı",
+    "simit": "Simit",
+    "taze_fasulye": "Taze fasulye",
+    "yaprak_sarma": "Yaprak sarma"
+  }
+}

@@ -2,8 +2,9 @@ name: flutter
 on:
   push:
     branches: [main]
-  # Filtre YOK: branch korumasında zorunlu işler her PR'da çalışmalı, yoksa PR sonsuza kadar bekler.
   pull_request:
+  # Android/iOS derlemesini elle başlatmak için (Actions → flutter → Run workflow).
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -42,8 +43,10 @@ jobs:
       - run: flutter analyze
       - run: flutter test
 
+  # Actions dakikası kısıtlı: APK derlemesi PR'larda çalışmaz, yalnızca main'e push'ta ya da elle.
   android:
     needs: flutter-test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       DARTCV_CACHE_DIR: ${{ github.workspace }}/.dartcv-cache
@@ -84,7 +87,7 @@ jobs:
   # macOS dakikası private repoda 10 kat sayılır → iOS build yalnızca main'e merge sonrası çalışır, PR'da zorunlu değil.
   ios:
     needs: flutter-test
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     env:
       DARTCV_CACHE_DIR: ${{ github.workspace }}/.dartcv-cache

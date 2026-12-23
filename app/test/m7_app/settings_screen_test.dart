@@ -166,4 +166,14 @@ void settingsTests() {
     expect(services.settings.llmEnabled, isTrue);
     expect(tester.widget<SwitchListTile>(find.byKey(SettingsScreen.llmKey)).value, isTrue);
   });
+
+  testWidgets('Lisanslar: veri ve model lisansları paket listesinin üstünde gösterilir', (tester) async {
+    await open(tester);
+    await tester.scrollUntilVisible(find.byKey(SettingsScreen.licensesKey), 200);
+    await tester.tap(find.byKey(SettingsScreen.licensesKey));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.textContaining('CC BY-NC 4.0'), findsOneWidget);
+  });
 }

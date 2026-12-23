@@ -28,3 +28,9 @@ def tools() -> list[dict]:
 
 def classes() -> list[str]:
     return json.loads((CONTRACTS_DIR / "classes.json").read_text(encoding="utf-8"))["classes"]
+
+
+def display_names() -> list[str]:
+    """`classes()` sırasıyla Türkçe görünen adlar (`class_names_tr.json`); eksikse klasör adı."""
+    tr = json.loads((CONTRACTS_DIR / "class_names_tr.json").read_text(encoding="utf-8"))["names"]
+    return [tr.get(c, c.replace("_", " ")) for c in classes()]

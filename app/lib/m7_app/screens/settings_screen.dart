@@ -26,6 +26,14 @@ class SettingsScreen extends StatefulWidget {
   static const deleteKey = Key('settings-delete');
   static const plateKey = Key('settings-plate');
   static const llmKey = Key('settings-llm');
+  static const licensesKey = Key('settings-licenses');
+
+  /// Kodun değil, veri ve modellerin lisansları (`docs/LISANSLAR.md`); paket lisanslarının üstünde gösterilir.
+  static const dataLicenses =
+      'Kod: MIT. Yemek tanıma: SigLIP2 (Apache-2.0), TurkishFoods-25 ile eğitildi. '
+      'Porsiyon öncülü: Food Portion Benchmark (ISSAI, CC BY-NC 4.0) ve Nutrition5k (Google, CC BY 4.0); '
+      'ticari kullanıma kapalıdır. Derinlik: Depth Anything V2 Small (Apache-2.0). '
+      'Besin değerleri: USDA FoodData Central (kamu malı). Dil modeli: Gemma Kullanım Şartları.';
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -168,6 +176,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             leading: const Icon(Icons.delete_forever),
             title: const Text('Bütün verileri sil'),
             onTap: _confirmDelete,
+          ),
+          const Divider(),
+          ListTile(
+            key: SettingsScreen.licensesKey,
+            leading: const Icon(Icons.gavel_outlined),
+            title: const Text('Lisanslar'),
+            subtitle: const Text('Veri, model ve paket lisansları'),
+            onTap: () => showLicensePage(
+              context: context,
+              applicationName: 'Kalori Ajanı',
+              applicationLegalese: SettingsScreen.dataLicenses,
+            ),
           ),
         ],
       ),
