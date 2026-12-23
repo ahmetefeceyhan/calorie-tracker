@@ -78,6 +78,14 @@ Dart doğrulayıcısından da geçer (`llm_agent_test.dart`).
 Düşme senaryolarının hepsi sahte modelle test edildi (`llm_agent_test.dart`). Gerçek modelle cihazdaki düşme oranı #34'te
 ölçülecek.
 
+Cihazda model `flutter_edge_ai` ve LiteRT-LM motoruyla çalışır (`edge_ai_backend.dart`):
+- Her istek yeni bir sohbet açar (FunctionGemma tek turludur).
+- Çözme deterministiktir: sıcaklık 0, top-k 1.
+- Paketin çözdüğü çağrılar aynı doğrulayıcıdan geçer.
+- Model tembel yüklenir. Dosya inmemişse ya da ayarlardan kapatıldıysa hiç çağrılmaz.
+- Yükleme bir kez başarısız olursa o oturumda bir daha denenmez.
+- Kütüphane Android'de API 30 (Android 11) ve arm64 ister.
+
 ## Veri
 
 - **Test seti:** `data/m5_agent/dialogs_test.jsonl`, elle yazıldı, eğitimde kullanılmaz. 72 kayıt, 13 kategori:

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../bootstrap.dart';
+import '../m5_agent/llm_agent.dart';
 import 'class_names.dart';
 import 'meal_flow.dart';
 import 'models/model_downloader.dart';
@@ -21,6 +22,9 @@ class KaloriApp extends StatefulWidget {
   final List<ModelSpec> missingModels;
   final ModelDownloader? downloader;
 
+  /// Cihazdaki dil modeli (#28). Yoksa serbest metin doğrudan durum makinesine gider.
+  final LlmAgent? llm;
+
   const KaloriApp({
     super.key,
     required this.services,
@@ -28,6 +32,7 @@ class KaloriApp extends StatefulWidget {
     this.capture,
     this.missingModels = const [],
     this.downloader,
+    this.llm,
   }) : assert(missingModels.length == 0 || downloader != null, 'eksik model varsa downloader gerekli');
 
   @override
@@ -36,7 +41,12 @@ class KaloriApp extends StatefulWidget {
 
 class _KaloriAppState extends State<KaloriApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
-  late final _flow = MealFlow(widget.services, ScreenInteraction(_navigatorKey, names: widget.names));
+  late final _flow = MealFlow(
+    widget.services,
+    ScreenInteraction(_navigatorKey, names: widget.names),
+    llm: widget.llm,
+    className: widget.names.of,
+  );
   late final PhotoCapture _capture = widget.capture ?? ImagePickerCapture();
 
   @override

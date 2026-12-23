@@ -6,6 +6,7 @@
 
 ### Uygulama (Flutter, iOS + Android)
 - Fotoğraf → yemek tanıma (top-k) → gramaj (slider, %90 aralık) → günlük (kcal + makrolar) akışı; her şey cihazda.
+- En düşük sürüm: Android 11 (API 30, arm64), iOS 15.
 - İlk açılışta model indirme (SHA-256 doğrulamalı); sonrasında internet gerekmez.
 - Birden çok kaplı fotoğrafta her kabı ayrı öğün olarak kaydetme (#36).
 - Ayarlar: tabak çapı, JSON yedek / geri yükleme, verileri silme, lisanslar.
@@ -20,7 +21,7 @@
 - **M6 Besin:** USDA FoodData Central (SR Legacy) değerleri, 25 sınıf.
 
 ### Ölçüm ve değerlendirme
-- Cihaz ölçüm aracı `app/benchmark/device_bench.dart` (#5); iPhone sonuçları rapor 09'da.
+- Cihaz ölçüm aracı `app/benchmark/device_bench.dart` (#5); iPhone ve Android tablet sonuçları rapor 09'da (#3).
 - FPB değerlendirmeleri (`eval_fpb`, `eval_volume`, `eval_multi`), tartılı örnek değerlendirmesi (`eval_weighed`, #40).
 
 ### Bilinen sınırlılıklar

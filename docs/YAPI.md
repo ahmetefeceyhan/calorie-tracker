@@ -95,7 +95,7 @@ app/assets/
 | `http`, `crypto` | M7 | A | Model indirme + SHA-256 |
 | `flutter_litert`, `image` | M1 | B | ✅ #23. `flutter_litert`, `tflite_flutter`'ın yerine geçti (o paket bırakıldı); `image`: JPEG çözme + EXIF + box resize (ön işleme v2) |
 | `opencv_dart` | M2 | B | ✅ #30. Yalnızca `imgproc` + `imgcodecs` (`pubspec.yaml` → `hooks.user_defines.dartcv4`). `flutter test` C++ katmanını derler: Windows'ta **VS Build Tools (Desktop development with C++)**, Mac'te Xcode gerekir |
-| `flutter_edge_ai` | M5 | A | `flutter_gemma`'nın yeni adı (o paket bırakıldı); `.litertlm` |
+| `flutter_edge_ai`, `flutter_edge_ai_litertlm` | M5 | A | ✅ #28. `flutter_gemma`'nın yeni adı (o paket bırakıldı); `.litertlm` motoru ayrı pakette. Yalnız arm64 |
 
 ### UI
 
@@ -153,7 +153,7 @@ ml/
 | | Android | iOS |
 |---|---|---|
 | Uygulama kimliği | `io.github.ahmetefeceyhan.kalori_ajan` | `io.github.ahmetefeceyhan.kaloriAjan` (iOS `_` kabul etmez) |
-| En düşük sürüm | `minSdk = flutter.minSdkVersion` (şu an 24) | `IPHONEOS_DEPLOYMENT_TARGET = 15.0` |
+| En düşük sürüm | `minSdk = 30` (Android 11; dil modeli kütüphanesi bunu istiyor, #28) | `IPHONEOS_DEPLOYMENT_TARGET = 15.0` |
 
 Bir paket daha yüksek bir en düşük sürüm isterse (ör. `flutter_edge_ai`, `flutter_litert`), onu ekleyen PR bu değeri
 yükseltir ve bu tabloyu günceller. Kamera izni gibi platform ayarları (`AndroidManifest.xml`, `Info.plist`) de o

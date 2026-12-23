@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 
 import 'bootstrap.dart';
 import 'm2_geometry/plate_split.dart';
+import 'm5_agent/edge_ai_backend.dart';
+import 'm5_agent/llm_agent.dart';
 import 'm7_app/app.dart';
 import 'm7_app/class_names.dart';
 import 'm7_app/models/model_downloader.dart';
@@ -26,11 +28,24 @@ Future<void> main() async {
     splitter: const OpenCvPlateSplitter(),
   );
   final names = await ClassNames.load(rootBundle);
+  // Dil modeli (#28): manifest'te varsa bağlanır; inmemişse ya da ayarlardan kapalıysa ajan onu hiç çağırmaz.
+  final llmSpec = spec(ModelIds.llm);
+  final toolsJson = await rootBundle.loadString('assets/contracts/tools.json');
+  final llm = llmSpec == null
+      ? null
+      : LlmAgent(
+          EdgeAiBackend(
+            modelPath: downloader.fileFor(llmSpec).path,
+            toolsJson: toolsJson,
+            enabled: () => services.settings.llmEnabled,
+          ),
+          ToolSchemas.parse(toolsJson),
+        );
   // Dil modeli ayarlardan kapalıysa indirilmesi de istenmez.
   final wanted = manifest.models.where((m) => m.required || m.id != ModelIds.llm || services.settings.llmEnabled);
   final missing = [
     for (final m in wanted)
       if (!await downloader.isReady(m)) m,
   ];
-  runApp(KaloriApp(services: services, names: names, missingModels: missing, downloader: downloader));
+  runApp(KaloriApp(services: services, names: names, missingModels: missing, downloader: downloader, llm: llm));
 }
