@@ -27,7 +27,7 @@ Future<void> main() async {
   );
   final names = await ClassNames.load(rootBundle);
   // Dil modeli ayarlardan kapalıysa indirilmesi de istenmez.
-  final wanted = manifest.models.where((m) => m.required || services.settings.llmEnabled);
+  final wanted = manifest.models.where((m) => m.required || m.id != ModelIds.llm || services.settings.llmEnabled);
   final missing = [
     for (final m in wanted)
       if (!await downloader.isReady(m)) m,

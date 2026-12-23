@@ -29,5 +29,7 @@ void main() {
   test('manifest M1 modelini içerir; kimlik main.dart ile aynı', () async {
     final m = ModelManifest.parse(await File('assets/models/manifest.json').readAsString());
     expect(m.models.where((x) => x.id == ModelIds.classifier).single.required, isTrue);
+    // #35: derinlik modeli isteğe bağlı; inmezse hacim alanları null kalır.
+    expect(m.models.where((x) => x.id == ModelIds.depth).single.required, isFalse);
   });
 }

@@ -9,6 +9,15 @@
       "bytes": 94646184,
       "required": true,
       "title": "Yemek tanıma"
+    },
+    {
+      "id": "m2_depth",
+      "file": "m2_depth_dyn8.tflite",
+      "url": "https://github.com/ahmetefeceyhan/calorie-tracker/releases/download/m2-depth-v1/m2_depth_dyn8.tflite",
+      "sha256": "63775bab0ca1e5d7255f7099b074ee9efcbe6556a63548b2a50163929a41564f",
+      "bytes": 27883672,
+      "required": false,
+      "title": "Derinlik (porsiyon hacmi)"
     }
   ]
 }

@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Modeller ilk açılışta indirilir (M7 indirme ekranı); release derlemede de gerekli. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="kalori_ajan"
         android:name="${applicationName}"
