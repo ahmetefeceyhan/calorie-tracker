@@ -83,6 +83,10 @@ class Outcome(NamedTuple):
             + weights["w_class_corr"] * self.class_corrected
         )
 
+    def true_reward(self, weights: dict) -> float:
+        """Ödülle aynı formül, GERÇEK hatayla: politikaları ödül tanımından bağımsız karşılaştırmak için ölçüt."""
+        return self.reward(weights) + weights["w_log_err"] * (self.log_err - self.true_err)
+
 
 def draw_classifier(user: VirtualUser, meal: int, true_class: int, class_ids: list[int]) -> ClassifierDraw:
     """Eylemden bağımsız: aynı (kullanıcı, öğün) her politikaya aynı sınıflandırıcı çıktısını verir."""

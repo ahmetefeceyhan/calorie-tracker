@@ -141,8 +141,22 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
 - `QuestionPolicy`'yi uygular; ilk `warmup` (10) güncellemeye kadar `rulePolicy` (eşikler `m4.yaml: rules`), sonra
   lineer Thompson sampling. `lastSource` son kararın kaynağı (`rules`/`bandit`) → `policy_decision.source`.
   `decide` öğrenmez; `reward(action, ctx, r)` yalnız `r` ve bağlam sonluysa günceller (aksi `ArgumentError`).
-- `r`, `policyReward(...)` ile hesaplanır; `logErr` cihazda GÖZLENEN hatadır (`logError(servedG, tahmin)`), gerçek
-  gram bilinmez (bkz. BEYIN K-074 bulgusu: tahmini kabul eden `quick_log` ödülde hatasız görünür).
+- **Ödül (A için; `policyReward` zaten bunu yapar, `app_agent_tools.dart: updatePersonalModel`):**
+  `r = -(0,05·taps + 0,01·saniye + 1,0·|logErr| + 1,0·sınıf_düzeltildi)` (ağırlıklar `ml/configs/m4.yaml: reward`;
+  Python `m4_policy/bandit.py: reward`). Her karar için öğün kaydedildikten sonra TEK KEZ `policy.reward(karar.action,
+  karar.context, r)` çağrılır (karar yoksa çağrılmaz). Girdiler: `taps` ve `saniye` = fotoğraftan kayda kadar kullanıcı
+  etkileşimi (`meal.interaction`); `sınıf_düzeltildi` = kullanıcı top-1 sınıfı değiştirdi; `logErr = log(kaydedilen gram) −
+  log(modelin gösterdiği tahmin)` (`logError(servedG, meal.predictedG)`, tahmin yoksa 0). Gerçek gram cihazda bilinmez,
+  yani ödül GÖZLENEN hatayla verilir: tahmini olduğu gibi kabul eden etkileşim (`quick_log`, dokunulmayan slider)
+  hatasız görünür. Bu bilinen bir yanlılıktır; alternatifi (kabul edilen tahmini modelin beklenen hatası
+  `log_std·√(2/π)` ile cezalandırmak) #38'de denendi: gerçek-hata ödülüyle ölçülen performans daha KÖTÜ çıktı
+  (öğün 31-50: −0,0043 [−0,0064; −0,0021]); gönderilen ödül tanımı değişmiyor.
+- **Kural eşikleri (A için; `RulePolicy`/`gramStep` aynı eşikleri kullanır):** simülasyonda posterior `log_std` öğün
+  1-10'da medyan 0,42, 31-50'de 0,32 (sınıfın artık varyansı tabanı; etiketle çok azalmaz; 31-50'de %10'luk dilim bile 0,31). Bu yüzden
+  `quick_log_log_std` = 0,10 (ve 0,30'a kadar her değer) hiç tetiklenmez: `quick_log` kuralla asla seçilmez;
+  0,33'e çıkarılınca tetiklenir ama kural politikası kötüleşir (≈−0,003). `wide_log_std` = 0,35 öğün
+  1-10'un %95'inde, 31-50'nin %14'ünde geniş slider seçtirir; 0,6'ya çıkarmak farkı +0,001 değiştirir. Eşikleri değiştirmeyi
+  ÖNERMİYORUM (fark küçük); bilmen gereken: kural politikası bandit'ten ve hiç sormamaktan ≈0,02 geride.
 - Durum: `{type: 'm4_bandit', version: 1, lam, t, actions: {<eylem>: {B: 6x6, f: 6}}}`. `restore` sürüm/tür/sayaç/boyut/
   sonluluk/simetri/pozitif tanımlılık ve `lam` uyumsuzluğunda (öncül değişti) atmadan sıfırlar; `t` JSON'da `3.0`
   gelse de tam sayı değerliyse kabul edilir. `decide` sonlu olmayan bağlamda ya da sayısal olarak bozulmuş B'de kurala düşer. `RulePolicy`'nin yerine geçmek A'nın kararı
