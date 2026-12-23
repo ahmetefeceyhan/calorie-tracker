@@ -21,14 +21,15 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - [x] Modül arayüzleri taslağı (`core/ports.dart`) + sahte modüller (`core/fakes.dart`) + `bootstrap.dart`
   → uygulama tüm modüller sahteyken açılıyor, `test/core/fakes_test.dart` yeşil
 - [x] `main` branch'i oluşturuldu, iskelet PR #1 ile `main`'e alındı
-- [ ] Varsayılan branch `main` (Settings → General)
+- [x] Varsayılan branch `main` (Settings → General)
 - [ ] Branch koruması (Settings → Branches → `main`): PR zorunlu, 1 onay, CODEOWNERS onayı, zorunlu kontroller `python-test`, `flutter-test`, `android`
   → private repoda yalnızca GitHub Pro/Team ile uygulanır (öğrenciler: GitHub Student Developer Pack)
 - [x] B (@AbdullahCaber) ve C (@solakoglukoray) collaborator olarak davet edildi; CODEOWNERS ve `docs/IS_BOLUMU.md` dolduruldu
-- [ ] C davetini kabul etti → C'nin issue'ları (`rol:C`) ona atandı
+- [x] C davetini kabul etti → C'nin issue'ları (`rol:C`) ona atandı
 - [x] `flutter create . --platforms=ios,android --project-name kalori_ajan --org io.github.ahmetefeceyhan` → `android/`, `ios/`
   → minSdk / iOS deployment target `docs/YAPI.md`'ye yazıldı; uygulama açılış testi (`test/m7_app/app_smoke_test.dart`) yeşil
-- [ ] Gerçek cihazda / emülatörde boş uygulama açılıyor (Android + iPhone)
+- [x] Gerçek cihazda / emülatörde boş uygulama açılıyor (Android + iPhone)
+  → iPhone (iPhone17,2, iOS 27) ve Galaxy Tab S6 Lite (Android 15), 23 Aralık; #3 kapandı
 - [x] CI'da `android` (debug APK, artifact olarak) ve `ios` (simulator) job'ları açıldı
   → ilk PR'da GitHub Actions'ta üç job da yeşil olmalı
 - [x] `scripts/issues.yaml` → 16 label, 6 milestone, 41 issue oluşturuldu; A ve B'nin issue'ları atandı
@@ -71,12 +72,14 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 - [x] Ödül hesabı ve `QuestionPolicy.reward` çağrısı (taps, saniye, hata, sınıf düzeltmesi) — formül C'den
   → #20: `policyReward` = `bandit.py` `reward()` + `m4.yaml` ağırlıkları (iki dilde aynı sayı testi); C formülü
     değiştirirse ikisi birlikte güncellenir
-- [ ] MVP: fotoğraf → top-k → slider → günlük, LLM **olmadan**, iki platformda
+- [x] MVP: fotoğraf → top-k → slider → günlük, LLM **olmadan**, iki platformda
+  → iki cihazda elle denendi; MVP #2 (slider → M3 → sonraki tahmin) `test/bootstrap_test.dart`'ta; `v0.1-mvp` (#33)
   → `docs/YOL_PLANI.md` MVP kriterleri 1–4
 
 ## Faz 4 — M5: LLM ajanı
 
-- [ ] Test seti ÖNCE: elle yazılmış/gözden geçirilmiş serbest metin → beklenen araç çağrıları (`data/m5_agent/dialogs_test.jsonl`)
+- [x] Test seti ÖNCE: elle yazılmış/gözden geçirilmiş serbest metin → beklenen araç çağrıları (`data/m5_agent/dialogs_test.jsonl`)
+  → gerçek 25 sınıfa çevrildi ve gözden geçirildi (#97)
   → #27: 72 kayıtlık taslak + kurallar (`docs/AJAN_DIYALOG.md`) hazır; A gözden geçirince işaretlenir (en geç 20 Aralık: #28'deki koşudan önce)
 - [ ] Sentetik diyalog üretimi (`ml/src/kalori/m5_agent/generate_dialogs.py`, GPU'da büyük açık model)
   → #27: şablon üretimi + doğrulama + sızıntı kontrolü + metrikler (`evaluate.py`) hazır; parafraz #28'in Colab oturumunda, fine-tune'dan hemen önce yapılır
@@ -94,6 +97,7 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 
 - [ ] LLM düşme senaryoları (bilerek bozulmuş model, uçak modu, düşük bellek)
 - [ ] Gecikme (foto → sonuç, ms), bellek (MB), pil — en az 1 iPhone + 1 Android, tablo `docs/rapor/09-degerlendirme.md`'ye
+  → gecikme ve bellek iki cihazda ölçüldü (#93, #99); pil ve dil modeliyle ölçüm kaldı (#34)
 - [ ] Demo senaryosu + prova (tartı ile birkaç örnek)
 - [ ] `docs/rapor/08-m5-ajan.md`; `03-mimari.md` taslağı (bileşen diyagramı = `docs/YAPI.md` bağımlılık şeması)
   → ikisinin de taslağı yazıldı; 08'de fine-tune ve cihaz sonuç tabloları, 03'te diyagram figürü eksik
