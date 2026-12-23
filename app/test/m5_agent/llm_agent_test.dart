@@ -1,0 +1,240 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kalori_ajan/core/contracts.dart';
+import 'package:kalori_ajan/m4_policy/bandit.dart';
+import 'package:kalori_ajan/m5_agent/llm_agent.dart';
+import 'package:kalori_ajan/m5_agent/state_machine.dart';
+import 'package:kalori_ajan/m5_agent/tools.dart';
+
+import 'state_machine_test.dart' show FakeTools;
+
+/// Cevabı önceden verilen sahte model. [delay] süresi zaman aşımını, [error] hata yollarını sınar.
+class FakeBackend implements LlmBackend {
+  @override
+  bool isReady;
+  final List<RawToolCall> reply;
+  final Duration delay;
+  final Object? error;
+  final seen = <(String, String)>[];
+
+  FakeBackend(this.reply, {this.isReady = true, this.delay = Duration.zero, this.error});
+
+  @override
+  Future<List<RawToolCall>> generate(String contextLine, String userText) async {
+    seen.add((contextLine, userText));
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    if (error != null) throw error!;
+    return reply;
+  }
+}
+
+/// Kayıttaki kesir ve zamanı da tutan sahte araçlar.
+class LoggingTools extends FakeTools {
+  LoggingTools(super.top1, {super.pick, super.knownNames});
+  final full = <({int? classId, double grams, double fraction, DateTime? at})>[];
+
+  @override
+  Future<String> logMeal({int? classId, required double grams, double eatenFraction = 1, DateTime? timestamp}) {
+    full.add((classId: classId, grams: grams, fraction: eatenFraction, at: timestamp));
+    return super.logMeal(classId: classId, grams: grams, eatenFraction: eatenFraction, timestamp: timestamp);
+  }
+}
+
+RawToolCall call(String name, Map<String, Object?> args) => (name: name, arguments: args);
+
+final schemas = ToolSchemas.parse(File('../contracts/tools.json').readAsStringSync());
+
+final ctx = AgentContext(
+  now: DateTime(2026, 12, 20, 13, 5),
+  photoId: 'photo-1',
+  candidates: const [
+    AgentCandidate(classId: 2, name: 'Kuru fasulye', prob: 0.62),
+    AgentCandidate(classId: 3, name: 'Pilav', prob: 0.21),
+  ],
+  selected: const AgentSelection(classId: 2, name: 'Kuru fasulye', grams: 250, lo90G: 180, hi90G: 340),
+  plateDiameterCm: 26,
+);
+
+void main() {
+  group('ToolSchemas (Python dialogs.validate_call ile aynı kurallar)', () {
+    test('geçerli çağrılar', () {
+      expect(schemas.validate('log_meal', {'class_id': 2, 'grams': 250.0, 'eaten_fraction': 0.5}), isNull);
+      expect(schemas.validate('log_meal', {'grams': 250}), isNull); // tamsayı da sayıdır
+      expect(schemas.validate('estimate_grams', {'photo_id': 'p', 'class_id': 3.0}), isNull); // 3.0 tamsayıdır
+      expect(schemas.validate('ask_user', {'kind': 'slider', 'slider_width': 'wide'}), isNull);
+      expect(schemas.validate('lookup_nutrition', {}), isNull);
+    });
+
+    test('geçersiz çağrılar nedeniyle reddedilir', () {
+      expect(schemas.validate('delete_all', {}), contains('bilinmeyen araç'));
+      expect(schemas.validate('log_meal', {'class_id': 2}), contains('eksik argüman grams'));
+      expect(schemas.validate('log_meal', {'grams': 1, 'kalori': 5}), contains('bilinmeyen argüman'));
+      expect(schemas.validate('log_meal', {'grams': '250'}), contains('sayı olmalı'));
+      expect(schemas.validate('log_meal', {'grams': 1, 'eaten_fraction': 1.5}), contains('> 1'));
+      expect(schemas.validate('estimate_grams', {'photo_id': 'p', 'class_id': 2.5}), contains('tamsayı'));
+      expect(schemas.validate('show_topk', {'k': 9}), contains('> 5'));
+      expect(schemas.validate('ask_user', {'kind': 'dance'}), contains('izinli değil'));
+    });
+
+    test('elle yazılmış test setindeki her beklenen çağrı geçerli (Python ile aynı sonuç)', () {
+      final lines = File('../data/m5_agent/dialogs_test.jsonl').readAsLinesSync().where((l) => l.trim().isNotEmpty);
+      var n = 0;
+      for (final line in lines) {
+        final rec = jsonDecode(line) as Map<String, Object?>;
+        for (final c in (rec['calls']! as List).cast<Map<String, Object?>>()) {
+          expect(
+            schemas.validate(c['name']! as String, (c['arguments']! as Map).cast()),
+            isNull,
+            reason: '${rec['id']}: $c',
+          );
+          n++;
+        }
+      }
+      expect(n, greaterThan(50));
+    });
+
+    test('zaman biçimi', () {
+      expect(parseLocalMinute('2026-12-19T19:00'), DateTime(2026, 12, 19, 19));
+      expect(parseLocalMinute(localMinute(DateTime(2026, 1, 2, 3, 4))), DateTime(2026, 1, 2, 3, 4));
+      expect(parseLocalMinute('2026-02-30T10:00'), isNull);
+      expect(parseLocalMinute('dün akşam'), isNull);
+      expect(parseLocalMinute('2026-12-19T19:00:00Z'), isNull);
+    });
+  });
+
+  group('LlmAgent düşme senaryoları (#34)', () {
+    Future<LlmOutcome> interpret(FakeBackend b, {Duration timeout = const Duration(seconds: 3)}) =>
+        LlmAgent(b, schemas, timeout: timeout).interpret(ctx, 'bunun yarısı bana yetti');
+
+    test('geçerli çağrı → LlmCalls; model bağlamı eğitimdeki tek satır JSON olarak görür', () async {
+      final b = FakeBackend([
+        call('log_meal', {'class_id': 2, 'grams': 250.0, 'eaten_fraction': 0.5}),
+      ]);
+      final o = await interpret(b);
+      expect(o, isA<LlmCalls>());
+      expect((o as LlmCalls).calls.single.tool, AgentTool.logMeal);
+      expect(b.seen.single.$1, jsonEncode(ctx.toJson()));
+      expect(b.seen.single.$1, isNot(contains('\n')));
+    });
+
+    test('model yüklenmemiş → modeli çağırmadan düşer', () async {
+      final b = FakeBackend(const [], isReady: false);
+      expect((await interpret(b) as LlmFallback).reason, FallbackReason.notLoaded);
+      expect(b.seen, isEmpty);
+    });
+
+    test('zaman aşımı → düşer', () async {
+      final b = FakeBackend(const [], delay: const Duration(milliseconds: 200));
+      final o = await interpret(b, timeout: const Duration(milliseconds: 20));
+      expect((o as LlmFallback).reason, FallbackReason.timeout);
+    });
+
+    test('yükleme hatası ve diğer hatalar ayrı sayılır', () async {
+      final load = await interpret(FakeBackend(const [], error: const LlmLoadException('bozuk dosya')));
+      expect((load as LlmFallback).reason, FallbackReason.loadError);
+      final other = await interpret(FakeBackend(const [], error: StateError('bellek yetmedi')));
+      expect((other as LlmFallback).reason, FallbackReason.error);
+    });
+
+    test('şemaya uymayan, bağlamda olmayan sınıf ya da okunamayan zaman → düşer', () async {
+      for (final bad in [
+        call('log_meal', {'class_id': 2}),
+        call('log_meal', {'class_id': 99, 'grams': 100.0}),
+        call('estimate_grams', {'photo_id': 'photo-9', 'class_id': 3}),
+        call('log_meal', {'class_id': 2, 'grams': 100.0, 'timestamp': 'dün akşam'}),
+        call('format_disk', {}),
+      ]) {
+        final o = await interpret(FakeBackend([bad]));
+        expect((o as LlmFallback).reason, FallbackReason.invalidCall, reason: '$bad');
+      }
+    });
+
+    test('hiç çağrı yok → düşer', () async {
+      expect((await interpret(FakeBackend(const [])) as LlmFallback).reason, FallbackReason.noCall);
+    });
+
+    test('düşme oranı sayılır', () async {
+      final b = FakeBackend([
+        call('show_topk', {'k': 5}),
+      ]);
+      final agent = LlmAgent(b, schemas);
+      await agent.interpret(ctx, 'başka seçenek');
+      b.isReady = false;
+      await agent.interpret(ctx, 'başka seçenek');
+      expect(agent.stats.calls, 2);
+      expect(agent.stats.fallbacks, {FallbackReason.notLoaded: 1});
+      expect(agent.stats.fallbackRate, 0.5);
+    });
+  });
+
+  group('durum makinesinde serbest metin → LLM', () {
+    final at = DateTime(2026, 12, 20, 13, 5);
+    Future<String?> run(LoggingTools t, FakeBackend b) => StateMachineAgent(
+      t,
+      const RulePolicy(),
+      llm: LlmAgent(b, schemas),
+      className: (id) => 'Yemek $id',
+      clock: () => at,
+    ).run('p');
+
+    test('log_meal → kesir ve zamanla doğrudan kayıt; gramaj sorulmaz', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'dün akşam yarısını yedim'));
+      final b = FakeBackend([
+        call('log_meal', {'class_id': 3, 'grams': 250.0, 'eaten_fraction': 0.5, 'timestamp': '2026-12-19T19:00'}),
+      ]);
+      expect(await run(t, b), 'm1');
+      expect(t.full.single, (classId: 3, grams: 250.0, fraction: 0.5, at: DateTime(2026, 12, 19, 19)));
+      expect(t.calls, isNot(contains('ask_user:free_text')));
+      expect(t.calls.last, 'update_personal_model');
+      // Bağlam: adaylar + seçili yemek + saat
+      final seen = jsonDecode(b.seen.single.$1) as Map<String, Object?>;
+      expect(seen['now'], '2026-12-20T13:05');
+      expect(seen['photo_id'], 'p');
+      expect((seen['selected']! as Map)['name'], 'Yemek 3');
+    });
+
+    test('estimate_grams → o sınıfla yeniden tahmin → slider → sınıflı kayıt', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'aslında pilavdı'));
+      final b = FakeBackend([
+        call('estimate_grams', {'photo_id': 'p', 'class_id': 7}),
+      ]);
+      expect(await run(t, b), 'm1');
+      expect(t.calls, containsAllInOrder(['estimate_grams:7', 'ask_user:slider:narrow', 'log_meal']));
+      expect(t.full.single.classId, 7);
+    });
+
+    test('lookup_nutrition(name) → deterministik yol LLM\'in sadeleştirdiği adla', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'gözlemeydi o'), knownNames: {'gözleme'});
+      final b = FakeBackend([
+        call('lookup_nutrition', {'name': 'gözleme'}),
+      ]);
+      expect(await run(t, b), 'm1');
+      expect(t.calls, containsAllInOrder(['lookup_nutrition:gözleme', 'ask_user:free_text', 'log_meal']));
+    });
+
+    test('LLM düşerse metin olduğu gibi deterministik yola gider', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'mantı'), knownNames: {'mantı'});
+      final b = FakeBackend(const [], isReady: false);
+      expect(await run(t, b), 'm1');
+      expect(t.calls, containsAllInOrder(['lookup_nutrition:mantı', 'ask_user:free_text', 'log_meal']));
+    });
+
+    test('bu adımda anlamsız çağrı (show_topk) → deterministik yol, düşme sayılır', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'mantı'), knownNames: {'mantı'});
+      final agent = LlmAgent(
+        FakeBackend([
+          call('show_topk', {'k': 5}),
+        ]),
+        schemas,
+      );
+      final r = await StateMachineAgent(t, const RulePolicy(), llm: agent).run('p');
+      expect(r, 'm1');
+      expect(t.calls.where((c) => c == 'show_topk'), hasLength(1));
+      expect(t.calls, contains('lookup_nutrition:mantı'));
+      expect(agent.stats.unusable, 1);
+      expect(agent.stats.fallbackRate, 1);
+    });
+  });
+}
