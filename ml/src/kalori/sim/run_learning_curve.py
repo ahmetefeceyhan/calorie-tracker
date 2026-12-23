@@ -242,6 +242,9 @@ def main(argv: list[str] | None = None) -> None:
             ("personal", "personal_class", (3, None), "resid (varsayılan) vs eski gürültü, 3+ etiket"),
             ("personal_knn", "personal_knn_all", (1, 2), "eşikli k-NN vs eşiksiz, 1-2 etiket"),
             ("personal_knn", "personal_knn_all", (10, None), "eşikli k-NN vs eşiksiz, 10+ etiket"),
+            ("personal", "running_median_clean", (10, None), "Bayes vs etiket medyanı tabanı, 10+ etiket"),
+            ("personal_knn", "running_median_clean", (10, None), "Bayes+k-NN vs etiket medyanı tabanı, 10+ etiket"),
+            ("personal_knn", "running_median_clean", (3, None), "Bayes+k-NN vs etiket medyanı tabanı, 3+ etiket"),
         ):
             mean, lo, hi = paired_gain(results, better, worse, bucket)
             print(f"  {better} vs {worse} — {text}: {mean:+.4f} [{lo:+.4f}, {hi:+.4f}] (+ = ilki daha iyi)")
