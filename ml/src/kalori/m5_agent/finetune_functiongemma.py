@@ -195,12 +195,29 @@ def _render(tokenizer, rec: dict, *, with_answer: bool) -> str:
     )
 
 
+def use_bf16(cuda: bool, capability: tuple[int, int] | None) -> bool:
+    """bfloat16 yalnızca donanımda gerçekten varsa (compute capability ≥ 8.0: A100, L4, H100…).
+
+    `torch.cuda.is_bf16_supported()` yeni PyTorch'ta T4'te (7.5) de True döner (öykünme), ama trl'nin parçalı
+    logprob çekirdeği bf16 girdi + fp32 çıktı matris çarpımı ister ve T4'te çöker. T4'te float32: 270M model için
+    bellek (~1 GB ağırlık) ve hız sorun değil.
+    """
+    return cuda and capability is not None and capability[0] >= 8
+
+
+def _dtype():
+    import torch
+
+    cuda = torch.cuda.is_available()
+    return torch.bfloat16 if use_bf16(cuda, torch.cuda.get_device_capability() if cuda else None) else torch.float32
+
+
 def predict(model_path: str, test_path: Path, out_path: Path, max_new_tokens: int = 128) -> None:
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(model_path)
-    model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=torch.bfloat16, device_map="auto")
+    model = AutoModelForCausalLM.from_pretrained(model_path, torch_dtype=_dtype(), device_map="auto")
     model.eval()
     rows = []
     for rec in read_jsonl(test_path):
@@ -228,7 +245,7 @@ def train(out_dir: Path, *, epochs: float, lr: float, rank: int, base: str = BAS
     def ds(path: Path) -> Dataset:
         return Dataset.from_list([{"text": _render(tok, r, with_answer=True)} for r in read_jsonl(path)])
 
-    model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16, device_map="auto")
+    model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=_dtype(), device_map="auto")
     trainer = SFTTrainer(
         model=model,
         processing_class=tok,
@@ -244,7 +261,7 @@ def train(out_dir: Path, *, epochs: float, lr: float, rank: int, base: str = BAS
             eval_strategy="epoch",
             save_strategy="epoch",
             logging_steps=20,
-            bf16=torch.cuda.is_available() and torch.cuda.is_bf16_supported(),
+            bf16=model.dtype == torch.bfloat16,
             report_to=[],
         ),
     )
