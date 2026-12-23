@@ -107,6 +107,6 @@ kalibrasyonundadır (%90 aralık %94-98 kapsar).
   olabilir (özellikle sınıf hatasını fark etmeme).
 - Yanlış sınıfın hep düzeltilmesi iyimserdir ve sormayı olduğundan değersiz gösterir.
 - Ödül gözlenen hatayla verilir (Bulgu 2); G-008'in düzeltmesi işe yaramadı, bu yanlılık açık kalan bir sınırdır.
-- Tek ortam ve tek anchoring (α = 0,3); sonuçlar 10 sınıflı havuza aittir. Dart'ta `bootstrap.dart` hâlâ kural politikasını
-  kullanıyor (LinTS'e geçiş A'nın kararıdır); bu rapordaki karşılaştırma bandit'in kuraldan ≈ 0,02 iyi, hiç sormakla eşit
+- Tek ortam ve tek anchoring (α = 0,3); sonuçlar 10 sınıflı havuza aittir. Uygulama bandit'i (`LinTSPolicy`, ilk 10 öğün
+  kural) gerçek modellerle birlikte kullanır; bu rapordaki karşılaştırma onun kuraldan ≈ 0,02 iyi, hiç sormakla eşit
   olduğunu söyler.
