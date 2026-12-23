@@ -44,23 +44,36 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   Embedding'ler B'nin M1 modeliyle çıkarılır (`ml/src/kalori/m1_recognition`). B'nin son modeli gelene kadar
   hazır SigLIP2-base embedding'leri kullanılır, son model gelince PCA ve öncül yeniden fit edilir.
   Boyut `ml/configs/m3.yaml: pca_dim`. Çıktı: `app/assets/models/m3_pca.json` (ortalama + bileşenler).
-- **Kesin tanım** (11 boyut, `pca_dim = 8`):
-  `x = [plate_found, plate_found ? log(A) − ref : 0, container == bowl, embedding_pca[0..7]]`
+- **Kesin tanım** (14 boyut, `pca_dim = 8`; #35 hacim alanları 11 boyutlu eski vektörün SONUNA eklendi, ilk 11 indeks aynı):
+  `x = [plate_found, plate_found ? log(A) − ref : 0, container == bowl, embedding_pca[0..7],
+  volume_found, volume_found ? log_volume_ratio − ref_v : 0, volume_found ? depth_log_area_ratio − ref_d : 0]`
   - `log(A) = log_area_ratio + 2·log(plate_diameter_cm) + log(π/4)` (A = yemek alanı, cm²).
   - `ref`: tek global sabit, öncülün fit edildiği tüm eğitim verisinin ortalama `log(A)` değeri; `m3_priors.json`'da durur.
+  - `volume_found = plate_found ∧ iki alan da null değil ve sonlu` (NaN/inf = eksik; Dart portu da aynısını yapar). Biri eksikse üç terim de 0
+    (B'nin #35 notu: eksik değer 0 + "var mı" bayrağı). Bu iki alan ölçekten bağımsızdır; `plate_diameter_cm` onlara girmez.
+  - `ref_v`, `ref_d`: eğitimde hacmi olan satırların ortalaması; `m3_priors.json: log_volume_ref`, `depth_log_area_ref`.
   - Sınıf farkları `x`'te değil, sınıf başına sabit terimde (`μ_c`) kalır.
 - Python'da `x`'i üreten tek bir fonksiyon olur; Dart portu aynı sayıları üretir (golden test, `contracts/examples/`).
 - PCA izdüşümü: `pca[i] = components[i] · (embedding − mean)`. Python: `kalori.m3_personal.features.build_x`.
 
 ### Genel öncül asset'leri (sahibi C, #16)
 - `app/assets/models/m3_priors.json`: `version`, `pca_version`, `attribution`, `feature_names`, `log_area_ref`,
-  `classes[]` (`class_id`, `name`, `mu`, `beta[11]`, `var`, `typical_g`, `origin` = fpb | n5k | portion,
+  `log_volume_ref`, `depth_log_area_ref`, `classes[]` (`class_id`, `name`, `mu`, `beta[14]`, `var`, `typical_g`, `origin` = fpb | n5k | portion,
   `n_portions`). `log g = mu + beta·x`, artık varyansı `var`.
 - `app/assets/models/m3_pca.json`: `version`, `attribution`, `embedding_model`, `mean[768]`, `components[8][768]`.
   Embedding modeli (`m1_meta.json: model_id`) değişirse yeniden fit edilir: `python -m kalori.m3_personal.prior_fit`.
 - **Kaynak ve lisans:** öncül Food Portion Benchmark (ISSAI, CC BY-NC 4.0) ve Nutrition5k (Google, CC BY 4.0)
   verisinden, PCA Food Portion Benchmark ve TurkishFoods-25 (Apache-2.0) görüntülerinden türetildi.
   **Ticari kullanıma kapalı**; ticari dağıtım olursa FPB'siz yeniden üretilmeli.
+  Hacim özellikleri için FPB görüntüleri `depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf` ile işlendi (yalnız
+  eğitim verisi üretmek için; model dağıtılmıyor). Lisansı: yukarı akış README'si "Small = Apache-2.0" diyor, ama bu
+  metric checkpoint'in model kartında lisans alanı **yok** ve Hypersim eğitim verisinin lisansı doğrulanmadı.
+- **Veri bölmesi:** öncül ve PCA, FPB tabaklarının %30'unu (`dish_holdout_share`) görmeden fit edilir; simülasyon
+  ve değerlendirme yalnız bu tabakları kullanır (`m3_personal/datasets.py: fit_dishes / holdout_dishes`).
+- **Hacim özellikleri (G-006) sonucu:** FPB eğitiminde tabağı bulunan 368 satırın 314'ünde hacim alanları hesaplandı
+  (tabak bulunmayan 1001 satırda yok). Porsiyon bazlı CV log-gram RMSE: β=0 0,634; yalnız hacim 0,632; geometri+hacim
+  0,631; tümü (PCA dahil) 0,609. Fark gürültü içinde ve eğimler ~0 olduğu için **β=0 kaldı**; `x` 14 boyutlu, hacim
+  terimleri hazır. Python tarafı HF modeli, telefon .tflite (dyn8) kullanır; fark ölçülmeli.
 - **Geçici durum:** Geometri ve PCA katsayıları şu an 0. B'nin tabak bulma iyileştirmesi ve #35 (derinlikten çap)
   gelince FPB ile yeniden fit edilecek; #40'taki tartılı telefon fotoğrafları ek doğrulama olacak. PCA FPB içinde
   hatayı az azaltıyor (porsiyon bazlı CV, log-gram RMSE 0,634 → 0,612) ama farklı tarzdaki fotoğraflarda tahmini
@@ -92,6 +105,83 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   `PastCorrections.of` (`app/lib/m5_agent/policy_context.dart`), Python `kalori.m4_policy.past_corrections`;
   değerler `ml/configs/m4.yaml: past_corrections`. İki dil aynı senaryolarla test ediliyor.
   `top1_class_id`'si olmayan öğün (fotoğrafsız ya da eski) sayılmaz.
+
+### Dart portu (M3, #32)
+- `app/lib/m3_personal/`: `features.dart` (`buildX`, `Pca`, `M3Refs`), `bayes.dart` (`BayesLinear`), `personal_model.dart`
+  (`PersonalGramModel`, `M3Assets`, `PersonalPortionModel implements PortionModel`).
+- Bağlama (A, `bootstrap.dart`): `portion: await PersonalPortionModel.load()` (asset'ler `assets/models/m3_priors.json` ve
+  `m3_pca.json`; `read:` verilerek test edilebilir). Açılışta `restore(state)`, her `update`'ten sonra `toJson()`.
+- Durum JSON'u: `{type: "m3_personal", version: 2, priors_version, pca_version, lam, eta, n_labels, memory}`. Sürüm
+  (v1 dahil), öncül ya da PCA farkı, bozuk/tekil matris, negatif sayaç, boyut uyuşmazlığı, bozuk k-NN belleği
+  (NaN, sıfır embedding, tutarsız boyut, bilinmeyen sınıf) → hata fırlatmadan HEPSİ sıfırlanır.
+- `x` sonlu değilse `update` `ArgumentError` fırlatır; tabak bulundu ama `log_area_ratio` ya da çap sonlu/pozitif değilse
+  tabak bulunmamış sayılır (Python `build_x` ile aynı). `posterior.slider_start = posterior`.
+- **Güncelleme gürültüsü (K-081):** `update` etiket gürültüsüne sınıf varyansını değil tabak-içi artık varyansı (`resid_var`)
+  küçülmeyle çarparak ekler (Python `update_noise="resid"`, varsayılan). Posterior formülü değişmedi; yalnız öğrenme hızı
+  (geniş sınıflarda etiketler daha hızlı çeker). Dart `PersonalGramModel.update` aynısını yapar, golden eşleşir.
+- **k-NN (#25):** `app/lib/m3_personal/knn.dart` (Python: `knn.py`, `model.py`). Kullanıcının aynı sınıftaki geçmiş
+  öğünleri ham embedding (kosinüs) + log alan oranıyla eşleşir (k=3, alan ağırlığı 2; alan düzeltmesi ±0,7 log ile
+  sınırlı, sahte tabak tespiti tahmini patlatmasın; tabaksız komşu `MISSING_AREA_GAP` kadar uzak). Posterior
+  ortalaması Bayes ile k-NN'in ters-varyans birleşimidir (`combine`), aralık (`log_std`) Bayes'ten gelir;
+  `knn_mean_g` komşu varsa dolu; **sınıfta bellekte en az 3 kayıt yoksa k-NN devreye girmez** (`minRecords`/`MIN_RECORDS`,
+  `knn_mean_g = null`, yalnız Bayes). Belleğe yalnız `slider_moved` ve `weighed` girer (`slider_untouched` kendi
+  tahminimizin yankısı), sınıf başına en fazla 20 kayıt. Tahmin için tabak alanı: `plate_found` ve `log_area_ratio`
+  sonluysa o, değilse yok (`build_x`'in `plate_found` kuralıyla aynı: çap da sonlu ve pozitif olmalı).
+  Sorgu embedding'i geçersiz (sıfır, NaN) ya da boyutu bellektekinden farklıysa komşu yok sayılır (`knn_mean_g = null`);
+  `update` bozuk embedding/alan/gramı Bayes'i de güncellemeden reddeder (`ArgumentError`, atomik).
+- **Durum boyutu (A için):** k-NN satırı 768 sayıdır. Embedding 5 ondalığa yuvarlanır (≈6 KB/satır) ve sınıf başına en
+  fazla 20 kayıt tutulur: tipik kullanıcıda (≈8 sınıf) ≲1 MB, en kötü durumda (25 sınıf) ≈3 MB `m3_state` JSON'u.
+  Her `update`'ten sonra yazıldığı için ağır bulunursa sınır (`defaultMaxPerClass`) düşürülür; Python `MAX_PER_CLASS`
+  ile birlikte değişmeli. `restore`, bellek boyutu PCA'nın beklediği embedding boyutuna uymuyorsa her şeyi sıfırlar.
+- Golden: `ml/src/kalori/m3_personal/make_model_golden.py` → `app/test/m3_personal/m3_model_golden.json` (sentetik öncül,
+  β ≠ 0, k-NN'li 45 adım; eşik altı/üstü, tahliye, eşit mesafe dahil). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
+  1e-9 içinde üretir. Öncül/PCA ya da model formülü değişince: `python -m kalori.m3_personal.make_model_golden`.
+
+### M4 — `LinTSPolicy` (Dart, `app/lib/m4_policy/bandit.dart`)
+- `QuestionPolicy`'yi uygular; ilk `warmup` (10) güncellemeye kadar `rulePolicy` (eşikler `m4.yaml: rules`), sonra
+  lineer Thompson sampling. `lastSource` son kararın kaynağı (`rules`/`bandit`) → `policy_decision.source`.
+  `decide` öğrenmez; `reward(action, ctx, r)` yalnız `r` ve bağlam sonluysa günceller (aksi `ArgumentError`).
+- **Ödül (A için; `policyReward` zaten bunu yapar, `app_agent_tools.dart: updatePersonalModel`):**
+  `r = -(0,05·taps + 0,01·saniye + 1,0·|logErr| + 1,0·sınıf_düzeltildi)` (ağırlıklar `ml/configs/m4.yaml: reward`;
+  Python `m4_policy/bandit.py: reward`). Her karar için öğün kaydedildikten sonra TEK KEZ `policy.reward(karar.action,
+  karar.context, r)` çağrılır (karar yoksa çağrılmaz). Girdiler: `taps` ve `saniye` = fotoğraftan kayda kadar kullanıcı
+  etkileşimi (`meal.interaction`); `sınıf_düzeltildi` = kullanıcı top-1 sınıfı değiştirdi; `logErr = log(kaydedilen gram) −
+  log(modelin gösterdiği tahmin)` (`logError(servedG, meal.predictedG)`, tahmin yoksa 0). Gerçek gram cihazda bilinmez,
+  yani ödül GÖZLENEN hatayla verilir: tahmini olduğu gibi kabul eden etkileşim (`quick_log`, dokunulmayan slider)
+  hatasız görünür. Bu bilinen bir yanlılıktır; alternatifi (kabul edilen tahmini modelin beklenen hatası
+  `log_std·√(2/π)` ile cezalandırmak) #38'de denendi: gerçek-hata ödülüyle ölçülen performans daha KÖTÜ çıktı
+  (öğün 31-50: −0,0043 [−0,0064; −0,0021]); gönderilen ödül tanımı değişmiyor.
+- **Kural eşikleri (A için; `RulePolicy`/`gramStep` aynı eşikleri kullanır):** simülasyonda posterior `log_std` öğün
+  1-10'da medyan 0,42, 31-50'de 0,32 (sınıfın artık varyansı tabanı; etiketle çok azalmaz; 31-50'de %10'luk dilim bile 0,31). Bu yüzden
+  `quick_log_log_std` = 0,10 (ve 0,30'a kadar her değer) hiç tetiklenmez: `quick_log` kuralla asla seçilmez;
+  0,33'e çıkarılınca tetiklenir ama kural politikası kötüleşir (≈−0,003). `wide_log_std` = 0,35 öğün
+  1-10'un %95'inde, 31-50'nin %14'ünde geniş slider seçtirir; 0,6'ya çıkarmak farkı +0,001 değiştirir. Eşikleri değiştirmeyi
+  ÖNERMİYORUM (fark küçük); bilmen gereken: kural politikası bandit'ten ve hiç sormamaktan ≈0,02 geride.
+- Durum: `{type: 'm4_bandit', version: 1, lam, t, actions: {<eylem>: {B: 6x6, f: 6}}}`. `restore` sürüm/tür/sayaç/boyut/
+  sonluluk/simetri/pozitif tanımlılık ve `lam` uyumsuzluğunda (öncül değişti) atmadan sıfırlar; `t` JSON'da `3.0`
+  gelse de tam sayı değerliyse kabul edilir. `decide` sonlu olmayan bağlamda ya da sayısal olarak bozulmuş B'de kurala düşer. `RulePolicy`'nin yerine geçmek A'nın kararı
+  (`bootstrap.dart`); portta değişiklik yok.
+- Golden: `app/test/m4_policy/m4_bandit_golden.json` (aynı standart normaller + güncellemelerle aynı eylem dizisi, B/f
+  1e-9 içinde). Değişince: `python -m kalori.m4_policy.make_bandit_golden`.
+
+### Anchoring önlemleri ve etiket türleri (M3 ↔ A, #37)
+Kullanıcı slider'da gösterilen tahmine yaklaşır (anchoring); model o etiketle öğrenirse kendi tahminini öğrenir. Üç önlem:
+1. **`slider_start`:** `posterior` (varsayılan, tahmin gösterilir) ya da `class_prior` (tahmin gizli, slider aralığın
+   ortasından başlar, kaydırmadan kaydedilemez). M3 şu an hep `posterior` döndürür; A `class_prior` ÜRETMEZ.
+   Simülasyon sonucu (#37): sınıf öncülünden başlatma, 10+ etiketle tahmin hatasını artırıyor (aşağıda). Öneri:
+   uygulanmasın (`ml/configs/m3.yaml: class_prior_start_prob` 0,15 yalnız simülasyon varsayımıdır, uygulamada kullanılmaz).
+2. **`label_type`:** `slider_moved` (kullanıcı oynattı), `slider_untouched` (dokunmadı; gösterilen tahminin yankısı).
+   M3 untouched etiketi zayıf sayar (gürültü varyansı 0,16 > 0,04) ve k-NN belleğine KOYMAZ. A bu ayrımı doğru
+   yazmazsa (dokunulmayanı moved diye gönderirse) hata artar.
+3. **`weighed`:** kullanıcı tartıp gramı yazdı; en güçlü etiket (varyans 0,005), k-NN belleğine girer.
+A için kural: `label_type` her zaman gerçeği yansıtsın; `update(...)`'e tabaktaki gram (yenilen oran değil) verilir.
+Simülasyon (150 kullanıcı x 50 öğün, α = gösterilene yaklaşma payı, 10+ etiket, tahminin gerçek grama log-MAE'si):
+önlemsiz 0,164 (α=0) → 0,180 (α=0,3) → 0,255 (α=0,8): anchoring şiddeti her önlemden daha etkili. Önlem 2 (untouched
+işareti) hatayı azaltır: 3+ etiketle α≥0,15'te anlamlı, 10+ etiketle ≈0,002-0,003 ve %95 GA 0'ı içerir; önlem 3 (weighed
+işareti) etkisi çok küçük, yalnız yüksek α'da anlamlı (tartma nadir, %5); önlem 1 zarar verir (10+ etiketle α=0,3'te
++0,007, α=0,6'da +0,012; %95 GA 0'ı dışlar). Altı α ve üç önlem için çoklu karşılaştırma düzeltmesi yok. Sınıf öncülünden
+başlatılan slider'da kullanıcının etiketi, tahmin kadar gürültüsüz biçimde öncüle yaklaşır: bu bir simülasyon varsayımıdır.
+Komut ve tablo: `ml/src/kalori/sim/run_anchoring.py`.
 
 ### Kalıcılık (`toJson` / `restore`)
 - `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,

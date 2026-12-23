@@ -14,7 +14,9 @@
 Çalıştırma (veri data/raw altında; ek paket: ai-edge-litert pyarrow):
     python -m kalori.m3_personal.prior_fit                       # şu anki asset'ler (β = 0)
     python -m kalori.m3_personal.prior_fit --features geometry   # M2 iyileşince: geometriyi aç
-    python -m kalori.m3_personal.prior_fit --features all        # geometri + PCA
+    python -m kalori.m3_personal.prior_fit --features volume     # yalnız #35 hacim özellikleri
+    python -m kalori.m3_personal.prior_fit --features geometry_volume
+    python -m kalori.m3_personal.prior_fit --features all        # geometri + hacim + PCA
 M2 kodu, M1 modeli ya da eşleme tablosu değiştiyse ham özellikler kendiliğinden yeniden çıkarılır (~25 dk).
 Komut, porsiyon bazlı çapraz doğrulama hatasını seçilen küme ile β = 0 için yan yana yazar.
 """
@@ -32,14 +34,22 @@ import numpy as np
 import yaml
 
 from kalori.m3_personal.class_map import ClassSource, load_class_map
-from kalori.m3_personal.features import FEATURE_NAMES, PCA_DIM, build_x, log_area_cm2
+from kalori.m3_personal.datasets import HOLDOUT_SHARE
+from kalori.m3_personal.features import FEATURE_NAMES, PCA_DIM, VOLUME_NAMES, build_x, log_area_cm2
 
 REPO = Path(__file__).resolve().parents[4]
 ASSETS = REPO / "app" / "assets" / "models"
 PORTIONS = REPO / "ml" / "configs" / "portions.yaml"
 
 RIDGE = 1.0
-FEATURE_SETS = {"none": (), "geometry": tuple(FEATURE_NAMES[:3]), "all": tuple(FEATURE_NAMES)}
+GEOMETRY_NAMES = tuple(FEATURE_NAMES[:3])
+FEATURE_SETS = {
+    "none": (),
+    "geometry": GEOMETRY_NAMES,
+    "volume": tuple(VOLUME_NAMES),
+    "geometry_volume": (*GEOMETRY_NAMES, *VOLUME_NAMES),
+    "all": tuple(FEATURE_NAMES),
+}
 CV_FOLDS = 5
 RESIDUAL_FLOOR = 0.06  # FPB laboratuvar porsiyonları gerçek hayattan daha az çeşitli
 APPROX_VAR = 0.04  # eşleşme yaklaşık ise
@@ -188,11 +198,25 @@ def _version(content: dict) -> str:
 
 
 def _write(path: Path, content: dict) -> None:
-    path.write_text(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    with path.open("w", encoding="utf-8", newline="\n") as f:  # LF (Windows'ta CRLF yazılmasın)
+        f.write(json.dumps(content, ensure_ascii=False, separators=(",", ":")) + "\n")
 
 
 def _rounded(values: list, digits: int = 6) -> list:
     return np.round(np.asarray(values, dtype=float), digits).tolist()
+
+
+def _volume_refs(geometries: list[dict]) -> tuple[float, float]:
+    """Hacmi olan (tabak bulunmuş, iki alan da sonlu) satırların ortalaması; hiç yoksa hata (yanlış ref yazılmasın)."""
+    pairs = [
+        (g["log_volume_ratio"], g["depth_log_area_ratio"])
+        for g in geometries
+        if g["plate_found"]
+        and all(g.get(k) is not None and np.isfinite(g[k]) for k in ("log_volume_ratio", "depth_log_area_ratio"))
+    ]
+    if not pairs:
+        raise ValueError("hacmi olan hiç satır yok: önbellek hacimsiz (volume_features çalışmadı)")
+    return float(np.mean([p[0] for p in pairs])), float(np.mean([p[1] for p in pairs]))
 
 
 def _typical_photos(data, table: dict[str, ClassSource], pca: dict, ref: float) -> dict[str, np.ndarray]:
@@ -200,8 +224,8 @@ def _typical_photos(data, table: dict[str, ClassSource], pca: dict, ref: float) 
     photos = data.pca_embeddings[-len(data.tf25_labels) :]
     typical = {}
     for name in table:
-        x = [build_x({"plate_found": False}, e, pca, ref)[3:] for e in photos[data.tf25_labels == name]]
-        typical[name] = np.concatenate([[1.0, 0.0, 0.0], np.mean(x, axis=0)])
+        x = [build_x({"plate_found": False}, e, pca, ref)[3 : 3 + PCA_DIM] for e in photos[data.tf25_labels == name]]
+        typical[name] = np.concatenate([[1.0, 0.0, 0.0], np.mean(x, axis=0), np.zeros(len(VOLUME_NAMES))])
     return typical
 
 
@@ -222,7 +246,12 @@ def build_assets(data, active: tuple[str, ...] = (), out: Path = ASSETS) -> None
         if r.geometry["plate_found"]
     ]
     ref = float(np.mean(areas))
-    fpb = [Sample(r.source_class, r.grams, build_x(r.geometry, r.embedding, pca_body, ref)) for r in data.fpb]
+    volume_refs = _volume_refs([r.geometry for r in data.fpb])
+    fpb = [
+        Sample(r.source_class, r.grams, build_x(r.geometry, r.embedding, pca_body, ref, volume_refs)) for r in data.fpb
+    ]
+    has_volume = np.array([s.x[FEATURE_NAMES.index("volume_found")] for s in fpb]) > 0
+    print(f"hacim özelliği olan satır: {int(has_volume.sum())} / {len(fpb)}")
     x = np.array([s.x for s in fpb])
     y = np.log([s.grams for s in fpb])
     classes = np.array([s.source_class for s in fpb])
@@ -236,7 +265,10 @@ def build_assets(data, active: tuple[str, ...] = (), out: Path = ASSETS) -> None
     body = {
         "feature_names": FEATURE_NAMES,
         "active_features": list(active),
+        "dish_holdout_share": HOLDOUT_SHARE,
         "log_area_ref": round(ref, 6),
+        "log_volume_ref": round(volume_refs[0], 6),
+        "depth_log_area_ref": round(volume_refs[1], 6),
         "classes": [
             {
                 **c,

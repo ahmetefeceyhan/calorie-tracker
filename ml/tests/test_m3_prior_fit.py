@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -7,6 +8,7 @@ import pytest
 
 from kalori.m3_personal import prior_fit as pf
 from kalori.m3_personal.class_map import ClassSource, load_class_map
+from kalori.m3_personal.datasets import HOLDOUT_SHARE
 from kalori.m3_personal.features import FEATURE_NAMES, build_x, log_area_cm2
 from kalori.m3_personal.prior_data import (
     CACHE_INPUTS,
@@ -31,9 +33,10 @@ def test_log_area_is_in_square_centimetres():
 def test_x_has_the_documented_layout():
     embedding = np.arange(10.0)
     x = build_x(geometry(container="bowl"), embedding, PCA, log_area_ref=5.0)
-    assert len(x) == len(FEATURE_NAMES) == 11
+    assert len(x) == len(FEATURE_NAMES) == 14
     assert x[:3] == pytest.approx([1.0, log_area_cm2(-1.0, 26.0) - 5.0, 1.0])
-    assert x[3:] == pytest.approx(embedding[:8])
+    assert x[3:11] == pytest.approx(embedding[:8])
+    assert x[11:].tolist() == [0.0, 0.0, 0.0]  # hacim alanı yok → bayrak 0
 
 
 def test_x_without_plate_has_zero_geometry():
@@ -148,7 +151,7 @@ def test_priors_asset_matches_contract():
     classes = priors["classes"]
     assert [c["name"] for c in classes] == list(load_class_map())
     assert [c["class_id"] for c in classes] == list(range(25))
-    assert all(len(c["beta"]) == len(priors["feature_names"]) == 11 for c in classes)
+    assert all(len(c["beta"]) == len(priors["feature_names"]) == 14 for c in classes)
     matched = [c["var"] for c in classes if c["origin"] != "portion"]
     unmatched = [c["var"] for c in classes if c["origin"] == "portion"]
     assert min(unmatched) >= np.median(matched) * 1.49
@@ -159,6 +162,9 @@ def test_priors_asset_matches_contract():
         if c["origin"] == "portion":
             assert c["typical_g"] == pytest.approx(portions[c["name"]].grams, abs=0.1)
     assert priors["pca_version"] == asset("m3_pca.json")["version"]
+    # depodaki asset, simülatör havuzuna ayrılan tabaklar görülmeden fit edilmiş olmalı
+    assert priors["dish_holdout_share"] == HOLDOUT_SHARE
+    assert np.isfinite([priors["log_area_ref"], priors["log_volume_ref"], priors["depth_log_area_ref"]]).all()
     # yalnızca bilerek açılan özelliklerin eğimi olabilir
     for c in classes:
         used = {name for name, value in zip(priors["feature_names"], c["beta"], strict=True) if value}
@@ -224,3 +230,35 @@ def test_feature_sets_are_selectable_from_the_command_line():
     assert pf.FEATURE_SETS["geometry"] == tuple(FEATURE_NAMES[:3])
     assert pf.FEATURE_SETS["all"] == tuple(FEATURE_NAMES)
     assert pf.parse_args(["--features", "geometry"]).features == "geometry"
+
+
+def test_volume_refs_average_only_rows_with_both_finite_fields():
+    rows = [
+        {"plate_found": True, "log_volume_ratio": -4.0, "depth_log_area_ratio": -1.0},
+        {"plate_found": True, "log_volume_ratio": -2.0, "depth_log_area_ratio": -3.0},
+        {"plate_found": True, "log_volume_ratio": -9.0, "depth_log_area_ratio": None},
+        {"plate_found": True, "log_volume_ratio": float("nan"), "depth_log_area_ratio": -9.0},
+        {"plate_found": False, "log_volume_ratio": -9.0, "depth_log_area_ratio": -9.0},
+    ]
+    assert pf._volume_refs(rows) == pytest.approx((-3.0, -2.0))
+
+
+def test_volume_refs_without_any_volume_row_is_an_error():
+    with pytest.raises(ValueError, match="hacmi olan"):
+        pf._volume_refs([{"plate_found": True, "log_volume_ratio": None, "depth_log_area_ratio": None}])
+
+
+def test_typical_photo_vector_has_zero_volume_terms_and_pca_in_the_middle():
+    emb = np.arange(10.0)
+    data = SimpleNamespace(pca_embeddings=np.array([emb]), tf25_labels=np.array(["a"]))
+    typical = pf._typical_photos(data, {"a": None}, PCA, 5.0)["a"]
+    assert typical[:3].tolist() == [1.0, 0.0, 0.0] and typical[11:].tolist() == [0.0, 0.0, 0.0]
+    assert typical[3:11] == pytest.approx(emb[:8])
+
+
+def test_asset_writer_uses_lf_line_endings(tmp_path):
+    # Windows'ta Path.write_text "\n"i CRLF yapar; repo .gitattributes ile LF ister (sahte "değişti" farkı çıkmasın)
+    from kalori.m3_personal.prior_fit import _write
+
+    _write(tmp_path / "a.json", {"x": 1})
+    assert b"\r" not in (tmp_path / "a.json").read_bytes()

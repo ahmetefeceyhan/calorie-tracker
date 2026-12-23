@@ -13,6 +13,15 @@ class BayesLinear {
       ),
       eta = List.generate(priorMean.length, (i) => priorMean[i] / priorCovDiag[i]);
 
+  /// Kaydedilmiş durumdan (bilgi formu) kurar; boyutlar tutarsızsa [ArgumentError].
+  BayesLinear.fromState(List<List<double>> lam, List<double> eta)
+    : lam = [for (final row in lam) List<double>.of(row)],
+      eta = List<double>.of(eta) {
+    if (lam.length != eta.length || lam.any((r) => r.length != eta.length)) {
+      throw ArgumentError('bilgi matrisi ${lam.length}x? ile η ${eta.length} uyuşmuyor');
+    }
+  }
+
   int get d => eta.length;
 
   void update(List<double> x, double y, double noiseVar) {

@@ -22,7 +22,8 @@ from kalori.data.nutrition5k import load_nutrition5k
 from kalori.m2_geometry.eval_fpb import _process
 from kalori.m3_personal.class_map import CONFIG as CLASS_MAP
 from kalori.m3_personal.class_map import ClassSource
-from kalori.m3_personal.datasets import clean_fpb, dish_totals
+from kalori.m3_personal.datasets import clean_fpb, dish_totals, fit_dishes
+from kalori.m3_personal.volume import volume_features
 
 RAW = Path(__file__).resolve().parents[4] / "data" / "raw"
 MODEL = RAW / "models" / "m1_dyn8.tflite"
@@ -36,6 +37,7 @@ CACHE_INPUTS = (
     _KALORI / "data" / "fpb.py",
     _KALORI / "data" / "nutrition5k.py",
     _KALORI / "m3_personal" / "datasets.py",
+    _KALORI / "m3_personal" / "volume.py",
     Path(__file__).resolve(),
 )
 MODEL_ID = "siglip2-base-tf25-finetune-u4-dyn8"
@@ -78,6 +80,11 @@ def select_portions(df: pd.DataFrame, mapped: set[str]) -> pd.DataFrame:
     return shuffled[order < limit].sort_values(["image", "class_name"]).reset_index(drop=True)
 
 
+def fit_frame(df: pd.DataFrame, mapped: set[str]) -> pd.DataFrame:
+    """Temizlenmiş FPB → öncül fit'ine giren görüntüler (simülatöre ayrılan tabaklar hariç)."""
+    return select_portions(fit_dishes(df), mapped)
+
+
 def _embedder():
     from ai_edge_litert.interpreter import Interpreter
 
@@ -110,7 +117,13 @@ def _geometry_rows(df: pd.DataFrame, workers: int) -> dict[int, dict]:
             "container": row["container"] if found else "none",
             "log_area_ratio": float(ratio) if found else None,
             "plate_diameter_cm": DEFAULT_PLATE_CM,
+            "log_volume_ratio": None,
+            "depth_log_area_ratio": None,
         }
+    # #35: telefonun üreteceği hacim alanları (B'nin M2 kodu + HF derinlik modeli); yalnız tabağı bulunan satırlarda
+    volume = volume_features(df, {i for i, g in out.items() if g["plate_found"]})
+    for i, values in volume.items():
+        out[i].update(values)
     return out
 
 
@@ -137,7 +150,7 @@ def load_training_data(table: dict[str, ClassSource], workers: int = 16) -> Trai
         with cache.open("rb") as handle:
             return pickle.load(handle)  # yalnızca bu modülün kendi yazdığı dosya
     mapped = {name for source in table.values() for name in source.fpb}
-    df = select_portions(clean_fpb(load_fpb(split="train")), mapped)
+    df = fit_frame(clean_fpb(load_fpb(split="train")), mapped)
     geometry = _geometry_rows(df, workers)
     embed = _embedder()
     by_image = {image: embed(Image.open(image)) for image in df.image.unique()}
