@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from PIL import Image
 
 from kalori.m2_geometry import eval_depth
@@ -199,3 +200,35 @@ def test_tflite_pre_post_roundtrip_portrait():
     d = tflite_output(fake_depth, portrait, img.shape[:2])
     assert d.shape == (640, 480)
     assert d[100, 70] > 0.9 and d[100, 400] < 0.1 and d[600, 70] < 0.1
+
+
+@pytest.mark.parametrize("tilt", [0, 30, 50])
+@pytest.mark.parametrize("rim_h,food_h", [(0.02, 0.01), (0.025, 0.006)])
+def test_raised_rim_falls_back_to_floor(tilt, rim_h, food_h):
+    """iPhone denemesi: gerçek tabakta kenar tabandan yüksek; yassı yemek kenar düzleminin altında kalınca kenara göre
+    derinlik maskesi boş (hacim null). O zaman tabana göre ölçülür; yükseltilmiş kenar maskeye girmez."""
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+
+    depth, food, plate, true, f = depth_scene(tilt_deg=tilt, food_h=food_h, rim_h=rim_h)
+    r = food_volume_features(plate, food, depth, f)
+    assert "dm_log_vol_rel" not in r  # kenara göre: boş (eski davranış)
+    assert r["floor_rel"] == pytest.approx(-rim_h / 0.26, abs=0.01)
+    assert r["fdm_log_vol_rel"] == pytest.approx(np.log(true), abs=0.5)
+    assert r["vdm_log_vol_rel"] == r["fdm_log_vol_rel"]
+
+
+def test_rim_result_kept_when_present():
+    """Kenara göre derinlik maskesi doluysa uygulamanın değeri odur (FPB'de daha iyi sıralama)."""
+    from m2_depth_scene import depth_scene
+
+    from kalori.m2_geometry.depth_scale import food_volume_features
+
+    for rim_h in (0.0, 0.02):
+        depth, food, plate, true, f = depth_scene(tilt_deg=30, food_h=0.03, rim_h=rim_h)
+        r = food_volume_features(plate, food, depth, f)
+        assert r["vdm_log_vol_rel"] == r["dm_log_vol_rel"]
+        assert r["vdm_log_area_rel"] == r["dm_log_area_rel"]
+    depth, food, plate, true, f = depth_scene(tilt_deg=30)
+    assert food_volume_features(plate, food, depth, f)["floor_rel"] == pytest.approx(0, abs=1e-3)

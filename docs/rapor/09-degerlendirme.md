@@ -47,7 +47,9 @@ _Ölçülecek (#3: Android cihaz gerekiyor)._
 
 ## Uçtan uca doğruluk (tartılı örnekler, #40)
 
-_Tartılı 5–10 örnek; tahmin, %90 aralık ve gerçek gram (`docs/DEMO.md` prova listesi)._
+_Tartılı 5–10 örnek; tahmin, %90 aralık ve gerçek gram (`docs/DEMO.md` prova listesi). Tablo ve özet
+`python -m kalori.eval_weighed yedek.json --intervals araliklar.csv` çıktısıdır: uygulamanın yedeğindeki
+"Tarttım" öğünleri, `predicted_g` (önerilen gram) ve `grams` (tartılan)._
 
 ## Dil modeli (#28, #34)
 

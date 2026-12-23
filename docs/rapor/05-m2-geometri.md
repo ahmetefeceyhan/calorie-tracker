@@ -135,12 +135,24 @@ FPB val, tabağı bulunan 1181 bileşen, 78 sınıf (`eval_volume.py`; tümü ay
 | Yükseklik, renk maskesi | 0,64 | 0,18 |
 | **Hacim, derinlik maskesi** | **0,65** | **0,23** |
 | Alan, derinlik maskesi (düzlemde) | 0,63 | 0,23 |
+| Hacim, tabana göre derinlik maskesi (her zaman) | 0,60 | 0,23 |
+| Hacim, kenara göre; boşsa tabana göre (**uygulama**) | 0,64 | 0,23 |
 | Etiket kutusu (referans, cihazda yok) | 0,65 | 0,39 |
 
 Derinlikli hacim, alan oranının şans düzeyindeki sıralamasını etiket kutusunun düzeyine çıkarıyor. Fark ~230 porsiyon
 çiftinde ~0,13, istatistiksel belirsizliğin (~±0,03) ~4 katı. Derinlik maskesinin eşiği (çapın %0,5–5'i) sonucu
 belirsizlik düzeyinden fazla değiştirmiyor. Kâse/bardakta doluluk için denenen işaretli yükseklik katkı vermedi (0,59).
 Sınır: sonuç yalnızca tabağı bulunan bileşenler için (%21); FPB'nin yandan ve çok kaplı sahneleri kapsamı düşürüyor.
+
+**Taban düzeltmesi (iPhone denemesinden).** Yükseklik, kenar halkasına uydurulan düzleme göre ölçülüyor. Gerçek
+tabaklarda kenar, yemeğin durduğu tabandan 1–3 cm yüksektir; yassı bir yemek (pilav, makarna, sote) bu düzlemin altında
+kalır ve derinlik maskesi boş çıkar. iPhone ölçümünde tabak bulunduğu ve derinlik modeli çalıştığı hâlde hacmin `null`
+dönmesinin nedeni buydu (kenarı 2 cm yüksek sentetik tabakta yeniden üretildi). Taban, tabağın iç kısmındaki (elipsin
+%80'i) yemeksiz piksellerin medyan yüksekliği olarak ölçülebiliyor ve yükseklik ona göre alınınca sentetik tabaklarda
+hacim gerçeğin ±0,5'i (log) içinde. Ancak **her zaman** tabana göre ölçmek FPB'de sıralamayı bozdu (derinlik maskesiyle
+hacim 0,65 → 0,60; tabloda): kâsede taban görünmüyor, iç duvar ölçülüyor; renk maskesi zayıf olduğunda yemek "yemeksiz" sayılıyor.
+Bu yüzden uygulama kenara göre derinlik maskesini kullanır, yalnız o **boşsa** tabana göre olanı (`vdm_`); FPB'de
+kenara göre sonucu olan bileşenler değişmez (uygulamanın değeriyle sıralama 0,64, tablo).
 
 **Cihaz modeli.** Depth Anything V2 Metric Indoor Small LiteRT'ye dönüştürüldü (`export_depth.py`; sabit girdi 392×518,
 dikey fotoğraf döndürülür). fp32 dönüşüm PyTorch sarmalayıcısıyla aynı (en büyük göreli fark 4·10⁻⁶).

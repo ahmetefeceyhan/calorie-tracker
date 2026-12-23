@@ -23,7 +23,8 @@ W, H, F = 320, 240, 250.0
 
 
 def main() -> None:
-    depth, food, plate, true, f = depth_scene(tilt_deg=35, dist=0.6, food_h=0.03, W=W, H=H, f=F)
+    # kenarı tabandan 2 cm yüksek tabak (gerçek tabaklar gibi): taban düzeltmesi de denensin
+    depth, food, plate, true, f = depth_scene(tilt_deg=35, dist=0.6, food_h=0.03, W=W, H=H, f=F, rim_h=0.02)
     depth = depth.astype(np.float32)
     # renk maskesine tabağın sol kısmını da kat (yandan çekimdeki gibi): halka dışlaması + derinlik maskesi denensin
     food = food.copy()

@@ -28,7 +28,9 @@ Süre hedefi: 6–8 dakika. Gerekenler:
 ## Prova kontrol listesi
 
 - [ ] Her iki telefonda akış baştan sona en az 2 kez denendi
-- [ ] Tartılı 5–10 örnek: tahmin, aralık ve gerçek gram tabloya yazıldı (→ `docs/rapor/09-degerlendirme.md`)
+- [ ] Tartılı 5–10 örnek: tahmin, aralık ve gerçek gram tabloya yazıldı (→ `docs/rapor/09-degerlendirme.md`).
+  Her örnekte: fotoğraf → doğru yemek → slider'ın iki ucunu not et → **Tarttım** → tartıdaki gram. Sonra Ayarlar →
+  Yedekle, JSON'u bilgisayara al ve `python -m kalori.eval_weighed yedek.json --intervals araliklar.csv` (`sira,lo,hi`)
 - [ ] Adım 5'teki "öğrenme" önceden aynı yemekle 3–4 öğün girilerek garanti edildi (yeni kurulumda öncül geniştir)
 - [ ] Dil modeli yoksa adım 8 durum makinesiyle gösteriliyor (bunu da söylemek bir artı: düşme tasarımı)
 - [ ] Yedek plan: canlı akış bozulursa ekran kaydı videosu hazır

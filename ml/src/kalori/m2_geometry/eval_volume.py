@@ -35,7 +35,21 @@ from kalori.m2_geometry.features import Ellipse, extract, food_mask
 
 OUT = Path(__file__).resolve().parents[3] / "runs" / "m2_volume"
 WORK = 640
-FEATS = ["area", "area3d", "vol", "height", "hsigned", "dm_area3d", "dm_vol", "dm_height", "dm_hsigned", "bbox"]
+FEATS = [
+    "area",
+    "area3d",
+    "vol",
+    "height",
+    "hsigned",
+    "dm_area3d",
+    "dm_vol",
+    "dm_height",
+    "dm_hsigned",
+    "fdm_vol",
+    "fdm_height",
+    "vdm_vol",
+    "bbox",
+]
 _MAP = {
     "log_area_rel": "area3d",
     "log_vol_rel": "vol",
@@ -106,7 +120,7 @@ def _name(k: str) -> str | None:
     """food_volume_features anahtarı → tablo adı (dm0.02_log_vol_rel → dm0.02_vol)."""
     if k in _MAP:
         return _MAP[k]
-    if k.startswith("dm") and "_" in k:
+    if (k.startswith("dm") or k.startswith("fdm") or k.startswith("vdm")) and "_" in k:
         pre, rest = k.split("_", 1)
         base = _MAP.get(rest)
         if base in ("vol", "area3d", "height"):

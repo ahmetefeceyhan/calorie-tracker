@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Bu yazılımı kullanırsanız lütfen aşağıdaki gibi atıf verin."
+title: "Kalori Ajanı: Cihaz İçi, Agentic Kalori Takibi"
+abstract: >-
+  Fotoğraftan yemek tanıma, tabak geometrisi ve derinlikle porsiyon tahmini, kullanıcıdan öğrenen kişisel gramaj
+  modeli ve soru politikasını tamamen telefonda (iOS + Android) çalıştıran Flutter uygulaması.
+  AID401 Fundamentals of Computer Vision grup projesi, Hacettepe Üniversitesi, Güz 2026.
+type: software
+authors:
+  - given-names: Ahmet Efe
+    family-names: Ceyhan
+  - given-names: Abdullah
+    family-names: Caber
+  - given-names: Koray
+    family-names: Solakoğlu
+version: "1.0.0"
+date-released: "2026-12-30"
+license: MIT
+repository-code: "https://github.com/ahmetefeceyhan/calorie-tracker"
+keywords:
+  - food recognition
+  - portion estimation
+  - on-device
+  - flutter
+  - litert
+  - contextual bandit
