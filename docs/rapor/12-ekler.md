@@ -27,4 +27,5 @@ Figürler `docs/rapor/fig/` altındadır: öğrenme eğrisi ([rapor 06](06-m3-ki
 | [ARAYUZLER.md](../ARAYUZLER.md) | JSON sözleşmeleri ve Dart modül arayüzleri |
 | [LISANSLAR.md](../LISANSLAR.md) | veri, model ve paket lisansları |
 | [DEMO.md](../DEMO.md) | demo senaryosu ve prova listesi |
+| [YAYIN.md](../YAYIN.md) | v1.0 yayın adımları (APK, release, lisans notu) |
 | [AJAN_DIYALOG.md](../AJAN_DIYALOG.md) | ajan diyalog kuralları |

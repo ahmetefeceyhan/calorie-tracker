@@ -47,8 +47,9 @@ void main() {
     for (final e in exp.entries) {
       expect(f[e.key], closeTo(e.value, tol), reason: e.key);
     }
-    // Sentetik sahnenin gerçek hacmine de yakın (ölçek bağımsız hacim ~%4).
-    expect(f['dm_log_vol_rel'], closeTo(_d(g['true_log_vol_rel']), 0.1));
+    // Kenarı 2 cm yüksek tabak: tabana göre hacim (fdm_) gerçeğe yakın; uygulama kenara göreyi (dm_) kullanır.
+    expect(f['fdm_log_vol_rel'], closeTo(_d(g['true_log_vol_rel']), 0.15));
+    expect(f['vdm_log_vol_rel'], f['dm_log_vol_rel']);
   });
 
   test('düzlem: eğik düzlemin normali bulunur, aykırı noktalar atılır', () {

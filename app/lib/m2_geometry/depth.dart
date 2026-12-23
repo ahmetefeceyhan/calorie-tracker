@@ -19,6 +19,10 @@ const kDepthInW = 518;
 /// Derinlik maskesi: tabak düzleminden en az bu kadar (× tabak çapı) yüksek pikseller yemek (FPB taraması).
 const kDepthMaskH = 0.02;
 
+/// Taban: bu elipsin içindeki yemeksiz piksellerin medyan yüksekliği; kenardan en fazla çapın [kFloorMax] katı aşağıda.
+const kFloorBand = 0.80;
+const kFloorMax = 0.15;
+
 /// Derinlik bu halkadan (tabak kenarı) okunur.
 const kRimBandIn = 0.85;
 const kRimBandOut = 1.0;
@@ -69,7 +73,8 @@ class LiteRtDepthModel {
   void close() => _it.close();
 }
 
-/// Python `food_volume_features`: [food] {0,1} renk maskesi, [depth] metre; ikisi de h×w, [plate] aynı ölçekte.
+/// Python `food_volume_features` (taban düzeltmesi dahil): [food] {0,1} renk maskesi, [depth] metre; ikisi de
+/// h×w, [plate] aynı ölçekte.
 /// Anahtarlar: height_rel, log_vol_rel, log_area_rel, height_signed ve derinlik maskesiyle dm_ önekli aynıları.
 /// Halka ya da yemek pikseli yetersizse null.
 Map<String, double>? foodVolumeFeatures(
@@ -108,8 +113,8 @@ Map<String, double>? foodVolumeFeatures(
   final zr = _median([for (final i in ringIdx) depth[i].toDouble()]);
   final d = 2 * plate.a * zr / fPx;
 
-  final in95 = ellipseMask(h, w, plate, 0.95);
-  final idx = <int>[], hs = <double>[], area = <double>[];
+  final in95 = ellipseMask(h, w, plate, 0.95), in80 = ellipseMask(h, w, plate, kFloorBand);
+  final idx = <int>[], hs = <double>[], area = <double>[], floorHs = <double>[];
   for (var i = 0; i < n; i++) {
     if (in95[i] == 0 || !ok(i)) continue;
     final p = point(i);
@@ -120,18 +125,25 @@ Map<String, double>? foodVolumeFeatures(
     idx.add(i);
     hs.add(hSigned);
     area.add((z / fPx) * (z / fPx) / cos);
+    if (in80[i] > 0 && food[i] == 0) floorHs.add(hSigned);
   }
+  // Taban (iPhone denemesi): gerçek tabakta kenar tabandan 1-3 cm yüksek; yassı yemek kenar düzleminin altında kalır
+  // ve derinlik maskesi boş çıkar. FPB'de tabana göre ölçmek sıralamayı bozduğu için yalnız kenara göre maske BOŞSA
+  // kullanılır (fdm_). Yemeksiz iç piksel azsa taban = kenar.
+  final floor = floorHs.length >= 30 ? _median(floorHs).clamp(-kFloorMax * d, 0.0).toDouble() : 0.0;
+  final hf = [for (final x in hs) x - floor];
+  final inRim = ellipseMask(h, w, plate, kRimBandIn); // yükseltilmiş kenar derinlik maskesine girmesin
   final plateArea = math.pi * d * d / 4;
 
-  Map<String, double> stats(bool Function(int k) sel, String prefix) {
+  Map<String, double> stats(bool Function(int k) sel, String prefix, List<double> ht) {
     var cnt = 0;
     var sa = 0.0, sh = 0.0, shs = 0.0;
     for (var k = 0; k < idx.length; k++) {
       if (!sel(k)) continue;
       cnt++;
       sa += area[k];
-      sh += math.max(hs[k], 0.0) * area[k];
-      shs += hs[k] * area[k];
+      sh += math.max(ht[k], 0.0) * area[k];
+      shs += hs[k] * area[k]; // kenara göre: kâsede yemek ağzın altındadır
     }
     if (cnt < 20) return {};
     return {
@@ -142,9 +154,17 @@ Map<String, double>? foodVolumeFeatures(
     };
   }
 
-  final out = stats((k) => food[idx[k]] > 0, '');
+  final out = stats((k) => food[idx[k]] > 0, '', hs);
   if (out.isEmpty) return null;
-  out.addAll(stats((k) => hs[k] > depthMaskH * d, 'dm_'));
+  out.addAll(stats((k) => hs[k] > depthMaskH * d, 'dm_', hs));
+  final fdm = stats((k) => inRim[idx[k]] > 0 && hf[k] > depthMaskH * d, 'fdm_', hf);
+  out.addAll(fdm);
+  // uygulamanın kullandığı: kenara göre derinlik maskesi, boşsa tabana göre
+  for (final k in const ['log_vol_rel', 'log_area_rel']) {
+    final v = out['dm_$k'] ?? fdm['fdm_$k'];
+    if (v != null) out['vdm_$k'] = v;
+  }
+  out['floor_rel'] = floor / d;
   return out;
 }
 
