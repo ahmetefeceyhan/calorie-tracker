@@ -85,3 +85,14 @@ _Tartılı 5–10 örnek; tahmin, %90 aralık ve gerçek gram (`docs/DEMO.md` pr
 ## Dil modeli (#28, #34)
 
 _Fine-tune öncesi/sonrası tablo `08-m5-ajan.md`'de; cihazda ilk cevap süresi, bellek ve düşme oranı burada._
+
+Ölçüm aracı: `app/benchmark/llm_bench.dart` (profile derleme).
+- 72 örneklik test setinin her biri uygulamadaki yoldan geçer: `AgentContext` → `LlmAgent` → `EdgeAiBackend`.
+- Çıktılar:
+  - yükleme + ilk çağrı süresi;
+  - gecikme medyanı, p90 ve en kötü değer;
+  - uygulamanın 3 sn zaman aşımını aşan çağrılar;
+  - araç adı doğruluğu ve düşme nedenleri;
+  - bellek.
+- Ham çağrılar `PRED` satırı olarak yazılır. Python metriği (`kalori.m5_agent.evaluate`) bunlarla cihazdaki doğruluğu
+  Colab'deki sonuçla karşılaştırır.
