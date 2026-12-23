@@ -150,6 +150,25 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
 - Golden: `app/test/m4_policy/m4_bandit_golden.json` (aynı standart normaller + güncellemelerle aynı eylem dizisi, B/f
   1e-9 içinde). Değişince: `python -m kalori.m4_policy.make_bandit_golden`.
 
+### Anchoring önlemleri ve etiket türleri (M3 ↔ A, #37)
+Kullanıcı slider'da gösterilen tahmine yaklaşır (anchoring); model o etiketle öğrenirse kendi tahminini öğrenir. Üç önlem:
+1. **`slider_start`:** `posterior` (varsayılan, tahmin gösterilir) ya da `class_prior` (tahmin gizli, slider aralığın
+   ortasından başlar, kaydırmadan kaydedilemez). M3 şu an hep `posterior` döndürür; A `class_prior` ÜRETMEZ.
+   Simülasyon sonucu (#37): sınıf öncülünden başlatma, 10+ etiketle tahmin hatasını artırıyor (aşağıda). Öneri:
+   uygulanmasın (`ml/configs/m3.yaml: class_prior_start_prob` 0,15 yalnız simülasyon varsayımıdır, uygulamada kullanılmaz).
+2. **`label_type`:** `slider_moved` (kullanıcı oynattı), `slider_untouched` (dokunmadı; gösterilen tahminin yankısı).
+   M3 untouched etiketi zayıf sayar (gürültü varyansı 0,16 > 0,04) ve k-NN belleğine KOYMAZ. A bu ayrımı doğru
+   yazmazsa (dokunulmayanı moved diye gönderirse) hata artar.
+3. **`weighed`:** kullanıcı tartıp gramı yazdı; en güçlü etiket (varyans 0,005), k-NN belleğine girer.
+A için kural: `label_type` her zaman gerçeği yansıtsın; `update(...)`'e tabaktaki gram (yenilen oran değil) verilir.
+Simülasyon (150 kullanıcı x 50 öğün, α = gösterilene yaklaşma payı, 10+ etiket, tahminin gerçek grama log-MAE'si):
+önlemsiz 0,164 (α=0) → 0,180 (α=0,3) → 0,255 (α=0,8): anchoring şiddeti her önlemden daha etkili. Önlem 2 (untouched
+işareti) hatayı azaltır: 3+ etiketle α≥0,15'te anlamlı, 10+ etiketle ≈0,002-0,003 ve %95 GA 0'ı içerir; önlem 3 (weighed
+işareti) etkisi çok küçük, yalnız yüksek α'da anlamlı (tartma nadir, %5); önlem 1 zarar verir (10+ etiketle α=0,3'te
++0,007, α=0,6'da +0,012; %95 GA 0'ı dışlar). Altı α ve üç önlem için çoklu karşılaştırma düzeltmesi yok. Sınıf öncülünden
+başlatılan slider'da kullanıcının etiketi, tahmin kadar gürültüsüz biçimde öncüle yaklaşır: bu bir simülasyon varsayımıdır.
+Komut ve tablo: `ml/src/kalori/sim/run_anchoring.py`.
+
 ### Kalıcılık (`toJson` / `restore`)
 - `toJson()` yalnızca **kullanıcı durumunu** yazar (M3: kişisel parametreler + k-NN hafızası; M4: bandit A, b,
   sayaçlar). Genel öncül ve PCA asset'ten yüklenir, JSON'a girmez.
