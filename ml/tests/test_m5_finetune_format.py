@@ -67,3 +67,12 @@ def test_parse_rejects_invalid_output():
     assert parse_function_calls("<start_function_call>bozuk") is None
     assert parse_function_calls("[{bozuk json") is None
     assert parse_function_calls("Merhaba!") == []
+
+
+def test_bf16_only_on_real_hardware_support():
+    from kalori.m5_agent.finetune_functiongemma import use_bf16
+
+    assert not use_bf16(True, (7, 5))  # Colab T4: float32
+    assert use_bf16(True, (8, 0))  # A100
+    assert use_bf16(True, (8, 9))  # L4
+    assert not use_bf16(False, None)
