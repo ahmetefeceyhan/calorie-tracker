@@ -41,9 +41,40 @@ _Sahibi: Hep birlikte (bölüm sorumlusu belirlenecek)_
 - **En yüksek bellek 1,4 GB.** Tam çözünürlüklü görüntünün birden çok kopyası (Dart `Image` + OpenCV `Mat`) ve iki model. Eski ya da 3–4 GB RAM'li telefonlarda risk. İndirgenmiş çözme bunu da düşürür.
 - **Kullanıcının beklediği süre:** fotoğraftan top-k'ya ~0,5 sn (M1). Gramaj için M2 ondan sonra çalışıyor (`app_agent_tools.dart`), toplam ~1,0 sn, derinlikle ~1,3 sn. İkisi aynı fotoğrafı ayrı ayrı çözüyor; çözülmüş görüntüyü paylaşmak ya da paralel çalıştırmak bunu kısaltır.
 
-### Android
+### Android tablet (23 Aralık 2026)
 
-_Ölçülecek (#3: Android cihaz gerekiyor)._
+- **Cihaz:** Samsung Galaxy Tab S6 Lite (SM-P620), Android 15, 8 çekirdek, 3,8 GB RAM, arm64.
+- **Fotoğraf:** galeriden, 2448×3264 (8 MP).
+- **Modeller:** iPhone ile aynı dosyalar; LiteRT CPU.
+
+| Adım | Medyan ms | p90 ms | En küçük ms |
+|---|---:|---:|---:|
+| M1 uçtan uca (dosya → olasılıklar) | 728 | 744 | 705 |
+| M1 yalnız çıkarım | 189 | 204 | 166 |
+| M2 geometri | 624 | 627 | 566 |
+| M2 + derinlik ¹ | 715 | 725 | 709 |
+| Derinlik modeli (yalnız) | 990 | 1006 | 967 |
+
+¹ Bu fotoğrafta tabak bulunmadı. Derinlik yalnız tabak varsa çalıştığı için bu satır geometri + modelin yüklenmesi;
+iPhone satırıyla karşılaştırılamaz. Tabak bulunan bir fotoğrafta beklenen ~624 + ~990 ≈ 1,6 sn.
+
+**Bellek (RSS):**
+
+| Ne zaman | MB |
+|---|---:|
+| başlangıç | 141 |
+| M1'den sonra | 418 |
+| son | 866 |
+| en yüksek | 998 |
+
+**Gözlemler:**
+
+- **Çıkarım iPhone'dan ~9 kat yavaş** (189 ms'ye karşı 20 ms), derinlik modeli ~7 kat (990'a karşı 137 ms). Tablet orta sınıf bir 2020 yongası (Exynos 9611); iPhone'un yongasıyla fark beklenen düzeyde.
+- **Uçtan uca süre ise yakın** (728'e karşı 502 ms): fotoğraf 8 MP, iPhone'unki 24 MP. Çözme süresi piksel sayısıyla büyüyor, bu fark çıkarımdaki farkı kısmen kapatıyor.
+- **Kullanıcının beklediği süre:** top-k ~0,7 sn, gramaj ile ~1,4 sn. Tabak bulunur ve derinlik çalışırsa ~2,3 sn olmalı (ölçülmedi). Kabul edilebilir, ama bu cihazda derinliği isteğe bağlı bırakmak doğru.
+- **En yüksek bellek ~1 GB, 3,8 GB RAM'li cihazda sorunsuz.** Dil modeli (~300 MB) eklenince sınır yaklaşacak; #34'te ölçülecek.
+- Konsolda OpenCV'nin `glob_rec ... could not open directory` hataları görünüyor (APK içindeki eklenti klasörünü arıyor). Ölçümü etkilemedi; geometri sonuç döndü.
+- **Bu fotoğrafta tabak bulunamadı.** Fotoğrafın ne olduğu kaydedilmedi; bir sonraki ölçümde tabaklı bir fotoğrafla derinlik satırı yeniden alınmalı.
 
 ## Uçtan uca doğruluk (tartılı örnekler, #40)
 
