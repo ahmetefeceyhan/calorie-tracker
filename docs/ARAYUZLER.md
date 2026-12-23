@@ -66,8 +66,9 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   verisinden, PCA Food Portion Benchmark ve TurkishFoods-25 (Apache-2.0) görüntülerinden türetildi.
   **Ticari kullanıma kapalı**; ticari dağıtım olursa FPB'siz yeniden üretilmeli.
   Hacim özellikleri için FPB görüntüleri `depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf` ile işlendi (yalnız
-  eğitim verisi üretmek için; model dağıtılmıyor). Lisansı: yukarı akış README'si "Small = Apache-2.0" diyor, ama bu
-  metric checkpoint'in model kartında lisans alanı **yok** ve Hypersim eğitim verisinin lisansı doğrulanmadı.
+  eğitim verisi üretmek için; aynı modelin dyn8 türevi M2 için `m2-depth-v1` release'inden dağıtılıyor). Lisansı:
+  yukarı akış README'si "Small = Apache-2.0" diyor, ama bu metric checkpoint'in model kartında lisans alanı **yok** ve
+  Hypersim eğitim verisinin lisansı doğrulanmadı (`docs/LISANSLAR.md`).
 - **Veri bölmesi:** öncül ve PCA, FPB tabaklarının %30'unu (`dish_holdout_share`) görmeden fit edilir; simülasyon
   ve değerlendirme yalnız bu tabakları kullanır (`m3_personal/datasets.py: fit_dishes / holdout_dishes`).
 - **Hacim özellikleri (G-006) sonucu:** FPB eğitiminde tabağı bulunan 368 satırın 314'ünde hacim alanları hesaplandı

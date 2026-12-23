@@ -42,11 +42,11 @@ tabaklarının %30'u görülmeden fit edildi; simülasyon yalnız o tabakları k
 | Food Portion Benchmark (ISSAI) | CC BY-NC 4.0 | öncül, PCA, hacim özellikleri |
 | Nutrition5k (Google) | CC BY 4.0 | yalnız metadata (simit); görüntü kullanılmadı |
 | TurkishFoods-25 | Apache-2.0 | PCA ve tipik fotoğraflar |
-| Depth-Anything-V2-Metric-Indoor-Small-hf | model kartında lisans alanı yok; yukarı akış "Small = Apache-2.0" diyor, Hypersim eğitim verisi lisansı doğrulanmadı | yalnız FPB'den hacim özelliği üretmek için; model dağıtılmıyor |
+| Depth-Anything-V2-Metric-Indoor-Small-hf | model kartında lisans alanı yok; yukarı akış "Small = Apache-2.0" diyor, Hypersim eğitim verisi lisansı doğrulanmadı | M3'te yalnız FPB'den hacim özelliği üretmek için; aynı modelin dyn8 türevi M2 için release'ten dağıtılıyor |
 
 FPB lisansı ticari kullanıma kapalıdır: ders projesi akademik olduğu için kullanıldı; asset'lerde (`m3_priors.json`,
-`m3_pca.json`) bu not var. Ticari dağıtım olursa öncül FPB'siz yeniden üretilmelidir. Telefonda derinlik modeli
-dağıtılacaksa lisansı ayrıca kesinleştirilmelidir.
+`m3_pca.json`) bu not var. Ticari dağıtım olursa öncül FPB'siz yeniden üretilmelidir. Dağıtılan derinlik modelinin
+lisansı hâlâ kesinleştirilmelidir ([lisans envanteri](../LISANSLAR.md)).
 
 ## Geometrinin katkısı: β = 0
 
