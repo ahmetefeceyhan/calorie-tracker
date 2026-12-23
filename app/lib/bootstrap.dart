@@ -19,6 +19,7 @@ import 'data/meal_repository.dart';
 import 'data/model_state_store.dart';
 import 'm1_recognition/classifier.dart';
 import 'm2_geometry/geometry.dart';
+import 'm3_personal/personal_model.dart';
 import 'm4_policy/bandit.dart';
 import 'm6_nutrition/nutrition.dart';
 
@@ -37,7 +38,7 @@ class ModelFiles {
 
 /// [models] verilirse gerçek modüller: M1 LiteRT, M2 OpenCV, M6 CSV tablosu. Verilmezse sahteleri (testler: hızlı,
 /// dosya ve yerel kütüphane gerekmez).
-/// M3 ve M4 şimdilik sahte/kural: Dart portları (C, #32) merge edilince burada bağlanır.
+/// M3 `PersonalPortionModel` (öncül + PCA asset'leri) ve M4 `LinTSPolicy` (ilk 10 öğün kural politikası) da gerçek.
 ///
 /// [meals] ve [states] verilmezse bellekte tutulur (testler). Uygulama [openStorage] ile SQLite'ı verir.
 /// [splitter] (#36) verilirse birden çok kaplı fotoğraflar kap kap kaydedilir; uygulama `OpenCvPlateSplitter` verir.
@@ -53,8 +54,8 @@ Future<AppServices> bootstrap({
     geometry: models == null
         ? const FakeGeometryEstimator()
         : _SettingsGeometry(settings, depthModelPath: models.depth),
-    portion: FakePortionModel(), // M3 (C, #32): PersonalPortionModel
-    policy: const RulePolicy(), // M4 (C, #32): LinTSPolicy (ısınmada yine kurallar)
+    portion: models == null ? FakePortionModel() : await PersonalPortionModel.load(),
+    policy: models == null ? const RulePolicy() : LinTSPolicy(),
     nutrition: models == null ? const FakeNutritionTable() : CsvNutritionTable(),
     meals: meals ?? InMemoryMealRepository(),
     states: states ?? InMemoryModelStateStore(),
