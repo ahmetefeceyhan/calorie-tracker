@@ -54,4 +54,26 @@ void main() {
     expect(post.lo90G, lessThan(post.meanG));
     expect(post.hi90G, greaterThan(post.meanG));
   });
+
+  test('MVP #2: kullanıcının gramı gerçek M3\'ü günceller, sonraki tahmin ona doğru kayar', () async {
+    final s = await bootstrap(models: ModelFiles(classifier: File('/yok/m1_dyn8.tflite')));
+    final fake = await const FakeFoodClassifier().classify('x.jpg');
+    // Gerçek M3 sıfır embedding'i reddeder (k-NN için anlamsız); gerçek M1 gibi sonlu, sıfırdan farklı bir vektör.
+    final cls = ClassifierOutput(
+      topk: fake.topk,
+      embedding: [for (var i = 0; i < 768; i++) ((i * 37) % 11 - 5) / 10],
+      temperature: 1,
+      modelId: 'test',
+    );
+    const geo = GeometryFeatures(plateFound: false, container: ContainerType.plate);
+    final before = s.portion.posterior(3, cls, geo);
+    final target = before.meanG * 2;
+    for (var i = 0; i < 3; i++) {
+      s.portion.update(3, cls, geo, target, LabelType.weighed);
+    }
+    final after = s.portion.posterior(3, cls, geo);
+    expect(after.nUserLabels, 3);
+    expect(after.meanG, greaterThan(before.meanG));
+    expect((after.meanG - target).abs(), lessThan((before.meanG - target).abs()));
+  });
 }
