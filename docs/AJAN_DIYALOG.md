@@ -85,7 +85,7 @@ python -m kalori.m5_agent.generate_dialogs \
 
 ## Modelin girdisi (eğitim = cihaz)
 
-`finetune_functiongemma.py` ve cihazdaki `LlmBackend` uygulaması aynı mesajları kurar:
+`finetune_functiongemma.py` ve cihazdaki `LlmBackend` uygulaması (`app/lib/m5_agent/edge_ai_backend.dart`) aynı mesajları kurar:
 
 1. developer: `You are a model that can do function calling with the following functions` + `tools.json`'dan araç
    bildirimleri (enum'lu parametreye `"type": "string"` eklenir).
