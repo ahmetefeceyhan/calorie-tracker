@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
@@ -24,6 +25,27 @@ from kalori.sim.pool import load_pool
 from kalori.sim.users import Portion, VirtualUser, make_users, meal_stream
 
 BUCKETS = (0, 1, 3, 5, 10)  # sınıf başına önceki etiket sayısı
+_CLASS_START = 3  # users._MEALS=1 ve _LABELS=2'den bağımsız rastgele akış
+
+
+@dataclass(frozen=True)
+class Measures:
+    """Anchoring önlemleri (#37; sözleşmedeki 3 önlem). Varsayılan = önlemsiz eski simülatör davranışı.
+
+    class_start_prob: (1) slider'ı model tahmini yerine sınıf öncülünden gizli başlatma olasılığı; gösterilen değer
+      sınıf öncülünün gramıdır ve slider kaydırılmadan kaydedilemez (untouched imkânsız → moved).
+    flag_untouched: (2) dokunulmayan etiket `slider_untouched` olarak işaretlenir (zayıf, k-NN'e girmez); kapalıysa
+      model onu sıradan `slider_moved` sanır.
+    flag_weighed: (3) tartılan etiket `weighed` olarak işaretlenir (en güçlü); kapalıysa `slider_moved` sanılır.
+    """
+
+    class_start_prob: float = 0.0
+    flag_untouched: bool = True
+    flag_weighed: bool = True
+
+    def __post_init__(self):
+        if not 0.0 <= self.class_start_prob <= 1.0:
+            raise ValueError(f"class_start_prob 0-1 aralığında olmalı: {self.class_start_prob}")
 
 
 class Record(NamedTuple):
@@ -56,7 +78,11 @@ def run_user(
     pool: Sequence[Portion],
     meals: int,
     features: Callable[[Portion], np.ndarray],
+    measures: Measures = Measures(),
+    class_prior_g: Callable[[int, np.ndarray], float] | None = None,
 ) -> list[Record]:
+    if measures.class_start_prob > 0 and class_prior_g is None:
+        raise ValueError("class_start_prob > 0 için class_prior_g (sınıf öncülünün gramı) gerekir")
     records = []
     uses_portion = getattr(
         model, "uses_portion", False
@@ -68,7 +94,16 @@ def run_user(
         records.append(
             Record(portion.class_id, p["n_user_labels"], portion.grams, p["mean_g"], p["lo90_g"], p["hi90_g"])
         )
-        grams, kind = user.label(p["mean_g"], portion.grams, meal=i)
+        class_start = (
+            measures.class_start_prob > 0
+            and np.random.default_rng([user.seed, _CLASS_START, i]).random() < measures.class_start_prob
+        )
+        shown = class_prior_g(portion.class_id, x) if class_start else p["mean_g"]
+        grams, kind = user.label(shown, portion.grams, meal=i)
+        if kind == "slider_untouched" and (class_start or not measures.flag_untouched):
+            kind = "slider_moved"  # sınıf öncülünden başlayan slider kaydırılmadan kaydedilemez
+        elif kind == "weighed" and not measures.flag_weighed:
+            kind = "slider_moved"
         if uses_portion:
             model.update_for(portion, x, grams, kind)
         else:
