@@ -50,4 +50,4 @@ train'de enginar) → veri setinde etiket gürültüsü var.
 
 - Tek veri seti, internetten toplanmış ve çoğunlukla tarif sitesi fotoğrafları; kullanıcı fotoğraflarına aktarım ölçülmedi.
 - SigLIP2'nin ön eğitim verisi bu fotoğrafların bir kısmını görmüş olabilir (ölçülemiyor).
-- Cihaz süreleri masaüstü CPU'sunda ölçüldü; telefon ölçümü #5'te.
+- Yukarıdaki süreler masaüstü CPU'sunda ölçüldü. iPhone'da çıkarım 20 ms, ama uçtan uca 502 ms: süre 24 MP fotoğrafın çözülmesine gidiyor (`09-degerlendirme.md`, #5).

@@ -1,5 +1,54 @@
-# degerlendirme
+# Değerlendirme
 
 _Sahibi: Hep birlikte (bölüm sorumlusu belirlenecek)_
 
-TODO
+## Cihazda hız ve bellek (#5, #34)
+
+Ölçüm aracı: `app/benchmark/device_bench.dart`, profile derleme. Her adım 2 ısınma + 10 ölçüm; medyan, p90, en küçük.
+
+### iPhone (23 Aralık 2026)
+
+- **Cihaz:** iPhone17,2, iOS 27.2.1, 6 çekirdek.
+- **Fotoğraf:** galeriden, 5712×4284 (24 MP).
+- **Modeller:** M1 `m1_dyn8.tflite` 90,3 MB; derinlik `m2_depth_dyn8.tflite` 26,6 MB. LiteRT CPU, XNNPACK.
+
+| Adım | Medyan ms | p90 ms | En küçük ms |
+|---|---:|---:|---:|
+| M1 uçtan uca (dosya → olasılıklar) | 502 | 505 | 501 |
+| M1 yalnız çıkarım | 20 | 21 | 20 |
+| M2 geometri | 462 | 465 | 460 |
+| M2 + derinlik | 777 | 783 | 763 |
+| Derinlik modeli (yalnız) | 137 | 138 | 135 |
+
+**Bellek (RSS):**
+
+| Ne zaman | MB |
+|---|---:|
+| başlangıç | 101 |
+| M1'den sonra | 379 |
+| son | 1105 |
+| en yüksek | 1385 |
+
+**Gözlemler:**
+
+- **M1'in süresi neredeyse tamamen ön işleme.** Çıkarım 20 ms, uçtan uca 502 ms.
+  - Fark, 24 MP JPEG'in saf Dart'ta tam çözünürlükte çözülmesi ve 224×224'e indirilmesi (`m1_recognition/preprocess.dart`, `package:image`).
+  - Çözme indirgenmiş çözünürlükte yapılırsa (ör. OpenCV `IMREAD_REDUCED_COLOR_*` ya da platform çözücüsü) süre büyük ölçüde düşer.
+  - Ancak bu, `contracts/preprocessing.json`'daki ön işlemeyi değiştirir: Python tarafı ve doğruluk testi de aynı yolu izlemeli (B'nin kararı).
+- **M2'de de büyük olasılıkla çözme baskın** (ölçülmedi, tahmin): hesap 640 px'te yapılıyor, ama `imread` fotoğrafı tam çözünürlükte açıyor.
+- **Derinlik eklemek ~315 ms getiriyor.** Modelin kendisi 137 ms; kalan ~180 ms girdinin hazırlanması ve hacim hesabı olmalı (ayrı ölçülmedi).
+- **Bu fotoğrafta hacim hesaplanmadı.** Tabak bulundu ama `log_volume_ratio = null` (derinlikten hacim çıkmadı). Nedeni incelenmeli (M2, #35).
+- **En yüksek bellek 1,4 GB.** Tam çözünürlüklü görüntünün birden çok kopyası (Dart `Image` + OpenCV `Mat`) ve iki model. Eski ya da 3–4 GB RAM'li telefonlarda risk. İndirgenmiş çözme bunu da düşürür.
+- **Kullanıcının beklediği süre:** fotoğraftan top-k'ya ~0,5 sn (M1). Gramaj için M2 ondan sonra çalışıyor (`app_agent_tools.dart`), toplam ~1,0 sn, derinlikle ~1,3 sn. İkisi aynı fotoğrafı ayrı ayrı çözüyor; çözülmüş görüntüyü paylaşmak ya da paralel çalıştırmak bunu kısaltır.
+
+### Android
+
+_Ölçülecek (#3: Android cihaz gerekiyor)._
+
+## Uçtan uca doğruluk (tartılı örnekler, #40)
+
+_Tartılı 5–10 örnek; tahmin, %90 aralık ve gerçek gram (`docs/DEMO.md` prova listesi)._
+
+## Dil modeli (#28, #34)
+
+_Fine-tune öncesi/sonrası tablo `08-m5-ajan.md`'de; cihazda ilk cevap süresi, bellek ve düşme oranı burada._
