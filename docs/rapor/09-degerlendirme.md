@@ -69,7 +69,7 @@ iPhone satırıyla karşılaştırılamaz. Tabak bulunan bir fotoğrafta beklene
 
 **Gözlemler:**
 
-- **Çıkarım iPhone'dan ~9 kat yavaş** (189 ms'ye karşı 20 ms), derinlik modeli ~7 kat (990'a karşı 137 ms). Tablet orta sınıf bir 2020 yongası (Exynos 9611); iPhone'un yongasıyla fark beklenen düzeyde.
+- **Çıkarım iPhone'dan ~9 kat yavaş** (189 ms'ye karşı 20 ms), derinlik modeli ~7 kat (990'a karşı 137 ms). Tablet orta sınıf bir yonga kullanıyor (Exynos 1280, cihazın bildirdiği `s5e8825`); iPhone'un üst sınıf yongasıyla bu fark beklenen düzeyde.
 - **Uçtan uca süre ise yakın** (728'e karşı 502 ms): fotoğraf 8 MP, iPhone'unki 24 MP. Çözme süresi piksel sayısıyla büyüyor, bu fark çıkarımdaki farkı kısmen kapatıyor.
 - **Kullanıcının beklediği süre:** top-k ~0,7 sn, gramaj ile ~1,4 sn. Tabak bulunur ve derinlik çalışırsa ~2,3 sn olmalı (ölçülmedi). Kabul edilebilir, ama bu cihazda derinliği isteğe bağlı bırakmak doğru.
 - **En yüksek bellek ~1 GB, 3,8 GB RAM'li cihazda sorunsuz.** Dil modeli (~300 MB) eklenince sınır yaklaşacak; #34'te ölçülecek.
