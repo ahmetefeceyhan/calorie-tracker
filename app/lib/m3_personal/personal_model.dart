@@ -93,7 +93,8 @@ class PersonalGramModel {
       LabelType.sliderUntouched => weakLabelVar,
     };
     final y = math.log(grams) - _pop(cls, x);
-    user.update(_e(cls), y, label + priors[cls].var_ * _shrink(cls));
+    // Güncelleme gürültüsü: tabak-içi artık varyans (Python `update_noise="resid"`, K-081); sınıf varyansı değil.
+    user.update(_e(cls), y, label + _residVar[cls] * _shrink(cls));
     nLabels[cls] += 1;
   }
 }

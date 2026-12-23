@@ -28,10 +28,10 @@ METHODS = {
     "class_median": ("sınıf medyanı (öğrenmez)", "#7f7f7f", "--"),
     "running_median": ("etiket medyanı", "#E69F00", "--"),
     "running_median_clean": ("etiket medyanı (yalnız gerçek etiket)", "#CC79A7", "--"),
+    "personal_class": ("kişisel model (eski gürültü)", "#56B4E9", "-"),
     "personal": ("kişisel model", "#0072B2", "-"),
-    "personal_resid": ("kişisel model (resid)", "#56B4E9", "-"),
-    "personal_knn": ("kişisel model + k-NN", "#009E73", "-"),
-    "personal_resid_knn": ("kişisel model (resid) + k-NN", "#D55E00", "-"),
+    "personal_knn_all": ("kişisel model + k-NN (eşiksiz)", "#D55E00", "-"),
+    "personal_knn": ("kişisel model + k-NN (≥3 kayıt)", "#009E73", "-"),
 }
 GROUPS = {"habit": "alışkanlığı olan kullanıcılar", "control": "kontrol (alışkanlık yok)"}
 POLICIES = {"always_topk": "hep top-k", "never_ask": "hiç sorma", "rules": "kural", "bandit": "bandit (LinTS)"}

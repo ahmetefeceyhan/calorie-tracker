@@ -71,12 +71,13 @@ class PersonalGramModel:
         noise_var_weighed=0.005,
         weak_label_var=0.16,
         class_var_base=0.18,
-        update_noise: str = "class",
+        update_noise: str = "resid",
     ):
         if update_noise not in UPDATE_NOISES:
             raise ValueError(f"update_noise {UPDATE_NOISES} değerlerinden biri olmalı: {update_noise!r}")
-        # "class": güncelleme gürültüsü = etiket gürültüsü + sınıf varyansı·küçülme (Dart portu ve golden bu).
-        # "resid": sınıf varyansı yerine tabak-içi artık varyans (öncülün kullanıcı payı iki kez sayılmaz; G-007).
+        # "resid" (varsayılan, K-081): güncelleme gürültüsü = etiket gürültüsü + tabak-içi artık varyans·küçülme
+        # (öncülün kullanıcı payı iki kez sayılmaz; Dart portu ve golden bu).
+        # "class": eski davranış, sınıfın tüm varyansı·küçülme; yalnız deneylerde karşılaştırma tabanı.
         self.update_noise = update_noise
         self.priors = priors
         self.C = len(priors)

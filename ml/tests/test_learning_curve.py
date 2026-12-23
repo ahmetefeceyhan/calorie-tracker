@@ -28,19 +28,20 @@ def features(portion):
     return np.zeros(14)
 
 
-def test_resid_update_noise_learns_faster_than_class_var_noise_on_wide_classes():
+def test_resid_update_noise_learns_faster_than_class_var_noise_on_wide_classes():  # G-007 (K-081): resid varsayılan
     # G-007: güncelleme gürültüsünde sınıfın tüm varyansı yerine tabak-içi artık varyans kullanılırsa
     # (öncülün kullanıcıya düşen payı iki kez sayılmaz) tek etiket tahmini daha çok kaydırır.
     x = np.zeros(14)
-    slow = PersonalGramModel(PRIORS)
-    fast = PersonalGramModel(PRIORS, update_noise="resid")
+    slow = PersonalGramModel(PRIORS, update_noise="class")
+    fast = PersonalGramModel(PRIORS)
     for m in (slow, fast):
         m.update(0, x, 400.0, "slider_moved")
     assert fast.posterior(0, x)["mean_g"] > slow.posterior(0, x)["mean_g"] > 200.0
 
 
-def test_default_update_noise_is_unchanged_for_the_dart_golden():
-    assert PersonalGramModel(PRIORS).update_noise == "class"
+def test_default_update_noise_is_resid_as_shipped_in_dart():
+    assert PersonalGramModel(PRIORS).update_noise == "resid"
+    assert PersonalGramModel(PRIORS, update_noise="class").update_noise == "class"
     with pytest.raises(ValueError):
         PersonalGramModel(PRIORS, update_noise="bilinmeyen")
 
@@ -144,9 +145,9 @@ def test_users_in_bucket_counts_only_users_with_data():
     assert n == users_in_bucket({k: v for k, v in results.items() if k == "personal"}, (10, None))
 
 
-def test_default_update_noise_matches_the_explicit_class_variant_numerically():
+def test_default_update_noise_matches_the_explicit_resid_variant_numerically():
     x = np.zeros(14)
-    a, b = PersonalGramModel(PRIORS), PersonalGramModel(PRIORS, update_noise="class")
+    a, b = PersonalGramModel(PRIORS), PersonalGramModel(PRIORS, update_noise="resid")
     for m in (a, b):
         for g in (150.0, 320.0, 90.0):
             m.update(1, x, g, "slider_moved")
@@ -170,7 +171,7 @@ def _portion(image_id, emb=(1.0, 0.0, 0.0, 0.0), grams=300.0):
 
 
 def test_the_same_image_never_finds_its_own_earlier_label_in_the_knn_memory():
-    model = KnnPersonal(PRIORS)
+    model = KnnPersonal(PRIORS, min_records=1)
     first = _portion(image_id=5)
     x = features(first)
     model.update_for(first, x, 300.0, "weighed")
@@ -189,7 +190,8 @@ def test_a_meal_without_a_plate_queries_the_memory_without_area():
 
 
 def test_knn_methods_are_part_of_the_experiment_and_pair_with_the_others():
-    assert {"personal_knn", "personal_resid_knn"} <= set(METHODS)
+    assert {"personal", "personal_class", "personal_knn", "personal_knn_all"} <= set(METHODS)
+    assert not {"personal_resid", "personal_resid_knn"} & set(METHODS)  # resid artık varsayılan
     runs = {name: run_method(name, PRIORS, USERS[2], POOL, 30, features) for name in METHODS}
     assert len({tuple(r.n_labels for r in recs) for recs in runs.values()}) == 1
 
@@ -214,3 +216,15 @@ def test_knn_changes_predictions_when_images_differ():
     with_knn = run_method("personal_knn", PRIORS, USERS[0], POOL, 30, features)
     without = run_method("personal", PRIORS, USERS[0], POOL, 30, features)
     assert [r.predicted_g for r in with_knn] != [r.predicted_g for r in without]
+
+
+def test_the_all_arm_uses_knn_from_the_first_record_and_the_shipped_arm_waits():
+    from kalori.sim.run_learning_curve import KnnPersonal
+
+    first, other = _portion(image_id=1), _portion(image_id=2)
+    x = features(first)
+    for name, min_records, expected_none in (("personal_knn", 3, True), ("personal_knn_all", 1, False)):
+        model = KnnPersonal(PRIORS, **({"min_records": 1} if name == "personal_knn_all" else {}))
+        assert model.min_records == min_records
+        model.update_for(first, x, 300.0, "weighed")
+        assert (model.posterior_for(other, x)["knn_mean_g"] is None) == expected_none

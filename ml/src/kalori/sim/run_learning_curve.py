@@ -6,9 +6,10 @@ Yöntemler (her biri kendi slider/anchoring zinciriyle, aynı kullanıcı ve ö�
   class_median    sınıf medyanı (öncülün sabiti; β=0 olduğu için "genel model" ile aynı), öğrenmez
   running_median  kullanıcının o sınıftaki önceki etiketlerinin medyanı (yoksa sınıf medyanı): saf kişisel taban
   running_median_clean  aynı, ama yalnız slider_moved/weighed etiketleri (slider_untouched kendi tahminimizin yankısı)
-  personal        Bayesçi kişisel model (k-NN'siz)
-  personal_resid  aynı model, güncelleme gürültüsünde tabak-içi artık varyans (G-007 denemesi)
-personal_knn / personal_resid_knn: Bayes + k-NN birleşimi (m3_personal/model.py; aynı görüntünün tekrarı dışlanır).
+  personal        Bayesçi kişisel model (k-NN'siz; güncelleme gürültüsü tabak-içi artık varyans, K-081)
+  personal_class  aynı model, eski güncelleme gürültüsü (sınıfın tüm varyansı): karşılaştırma tabanı
+  personal_knn    Bayes + k-NN (m3_personal/model.py; sınıfta ≥3 kayıt olunca; aynı görüntü tekrarı dışlanır)
+  personal_knn_all  aynı, ama ilk kayıttan itibaren k-NN (eşiksiz; G-011 öncesi davranış)
 Çıktı: tablo + ml/runs/ altına CSV (repoya girmez).
 Hata her zaman TARTILMIŞ gerçek grama göre; "etiketler" tahmin anında o sınıftaki önceki etiket sayısı.
 """
@@ -35,9 +36,9 @@ METHODS = (
     "running_median",
     "running_median_clean",
     "personal",
-    "personal_resid",
+    "personal_class",
     "personal_knn",
-    "personal_resid_knn",
+    "personal_knn_all",
 )
 # Kendi belirsizliğini üretmeyen yöntemlerde %90 kapsama anlamsız (aralık sınıf öncülünden gelir): nan yazılır.
 NO_OWN_INTERVAL = ("running_median", "running_median_clean")
@@ -121,9 +122,9 @@ def _make(name: str, priors: Sequence[ClassPrior]):
         "running_median": lambda: RunningMedian(priors),
         "running_median_clean": lambda: RunningMedianClean(priors),
         "personal": lambda: PersonalGramModel(list(priors)),
-        "personal_resid": lambda: PersonalGramModel(list(priors), update_noise="resid"),
+        "personal_class": lambda: PersonalGramModel(list(priors), update_noise="class"),
         "personal_knn": lambda: KnnPersonal(list(priors)),
-        "personal_resid_knn": lambda: KnnPersonal(list(priors), update_noise="resid"),
+        "personal_knn_all": lambda: KnnPersonal(list(priors), min_records=1),
     }
     if name not in factories:
         raise ValueError(f"bilinmeyen yöntem: {name}")
@@ -237,8 +238,13 @@ def main(argv: list[str] | None = None) -> None:
         for name in METHODS[1:]:
             mean, lo, hi = paired_gain(results, name, BASELINE, (10, None))
             print(f"  {name} − sınıf medyanı, 10+ etiket, log-MAE kazancı: {mean:+.4f} [{lo:+.4f}, {hi:+.4f}]")
-        mean, lo, hi = paired_gain(results, "personal_resid", "personal", (3, None))
-        print(f"  personal_resid vs personal, 3+ etiket: {mean:+.4f} [{lo:+.4f}, {hi:+.4f}] (+ = resid daha iyi)")
+        for better, worse, bucket, text in (
+            ("personal", "personal_class", (3, None), "resid (varsayılan) vs eski gürültü, 3+ etiket"),
+            ("personal_knn", "personal_knn_all", (1, 2), "eşikli k-NN vs eşiksiz, 1-2 etiket"),
+            ("personal_knn", "personal_knn_all", (10, None), "eşikli k-NN vs eşiksiz, 10+ etiket"),
+        ):
+            mean, lo, hi = paired_gain(results, better, worse, bucket)
+            print(f"  {better} vs {worse} — {text}: {mean:+.4f} [{lo:+.4f}, {hi:+.4f}] (+ = ilki daha iyi)")
     write_csv(args.out, all_rows)
     print(f"\nCSV: {args.out}")
 

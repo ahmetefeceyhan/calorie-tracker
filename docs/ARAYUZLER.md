@@ -116,11 +116,15 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   (NaN, sıfır embedding, tutarsız boyut, bilinmeyen sınıf) → hata fırlatmadan HEPSİ sıfırlanır.
 - `x` sonlu değilse `update` `ArgumentError` fırlatır; tabak bulundu ama `log_area_ratio` ya da çap sonlu/pozitif değilse
   tabak bulunmamış sayılır (Python `build_x` ile aynı). `posterior.slider_start = posterior`.
+- **Güncelleme gürültüsü (K-081):** `update` etiket gürültüsüne sınıf varyansını değil tabak-içi artık varyansı (`resid_var`)
+  küçülmeyle çarparak ekler (Python `update_noise="resid"`, varsayılan). Posterior formülü değişmedi; yalnız öğrenme hızı
+  (geniş sınıflarda etiketler daha hızlı çeker). Dart `PersonalGramModel.update` aynısını yapar, golden eşleşir.
 - **k-NN (#25):** `app/lib/m3_personal/knn.dart` (Python: `knn.py`, `model.py`). Kullanıcının aynı sınıftaki geçmiş
   öğünleri ham embedding (kosinüs) + log alan oranıyla eşleşir (k=3, alan ağırlığı 2; alan düzeltmesi ±0,7 log ile
   sınırlı, sahte tabak tespiti tahmini patlatmasın; tabaksız komşu `MISSING_AREA_GAP` kadar uzak). Posterior
   ortalaması Bayes ile k-NN'in ters-varyans birleşimidir (`combine`), aralık (`log_std`) Bayes'ten gelir;
-  `knn_mean_g` komşu varsa dolu. Belleğe yalnız `slider_moved` ve `weighed` girer (`slider_untouched` kendi
+  `knn_mean_g` komşu varsa dolu; **sınıfta bellekte en az 3 kayıt yoksa k-NN devreye girmez** (`minRecords`/`MIN_RECORDS`,
+  `knn_mean_g = null`, yalnız Bayes). Belleğe yalnız `slider_moved` ve `weighed` girer (`slider_untouched` kendi
   tahminimizin yankısı), sınıf başına en fazla 20 kayıt. Tahmin için tabak alanı: `plate_found` ve `log_area_ratio`
   sonluysa o, değilse yok (`build_x`'in `plate_found` kuralıyla aynı: çap da sonlu ve pozitif olmalı).
   Sorgu embedding'i geçersiz (sıfır, NaN) ya da boyutu bellektekinden farklıysa komşu yok sayılır (`knn_mean_g = null`);
@@ -130,7 +134,7 @@ Sözleşmeler modüller arasında akan **veriyi**, ports ise uygulamanın modül
   Her `update`'ten sonra yazıldığı için ağır bulunursa sınır (`defaultMaxPerClass`) düşürülür; Python `MAX_PER_CLASS`
   ile birlikte değişmeli. `restore`, bellek boyutu PCA'nın beklediği embedding boyutuna uymuyorsa her şeyi sıfırlar.
 - Golden: `ml/src/kalori/m3_personal/make_model_golden.py` → `app/test/m3_personal/m3_model_golden.json` (sentetik öncül,
-  β ≠ 0, k-NN'li 16 adım). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
+  β ≠ 0, k-NN'li 45 adım; eşik altı/üstü, tahliye, eşit mesafe dahil). Python (`ml/tests/test_m3_model_golden.py`) ve Dart (`personal_model_golden_test.dart`) aynı sayıları
   1e-9 içinde üretir. Öncül/PCA ya da model formülü değişince: `python -m kalori.m3_personal.make_model_golden`.
 
 ### M4 — `LinTSPolicy` (Dart, `app/lib/m4_policy/bandit.dart`)
