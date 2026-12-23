@@ -83,6 +83,19 @@ python -m kalori.m5_agent.generate_dialogs \
   değiştirmez. Yemek adını, sayıyı ya da oran/zaman ifadesini korumayan parafraz atılır.
 - Çıktı: `data/processed/agent_dialogs_{train,val}.jsonl`. Commit'lenmez; aynı ayarla yeniden üretilebilir.
 
+## Modelin girdisi (eğitim = cihaz)
+
+`finetune_functiongemma.py` ve cihazdaki `LlmBackend` uygulaması aynı mesajları kurar:
+
+1. developer: `You are a model that can do function calling with the following functions` + `tools.json`'dan araç
+   bildirimleri (enum'lu parametreye `"type": "string"` eklenir).
+2. user: bağlam (tek satır JSON) + `\n` + kullanıcının metni.
+3. hedef: araç çağrıları; çağrı yoksa kısa bir metin.
+
+Çıktı `<start_function_call>call:ad{k:v,...}<end_function_call>` blokları olarak çözülür (metin değerleri
+`<escape>…<escape>`). Uygulanmadan önce `tools.json`'a ve bağlama göre denetlenir; uymayan her çıktıda durum makinesine
+düşülür (`app/lib/m5_agent/llm_agent.dart`).
+
 ## Metrikler
 
 ```bash
