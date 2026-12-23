@@ -13,6 +13,7 @@ Regret: her öğünde, o anki modelle 6 eylemin ödülü hesaplanır (play saft�
 from __future__ import annotations
 
 import argparse
+import math
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import NamedTuple
@@ -23,7 +24,7 @@ import yaml
 from kalori.m3_personal.bayes import PersonalGramModel
 from kalori.m4_policy.bandit import ACTIONS, LinTS, rule_policy
 from kalori.m4_policy.past_corrections import past_corrections
-from kalori.sim.policy_env import Costs, draw_classifier, play
+from kalori.sim.policy_env import Costs, Outcome, draw_classifier, play
 from kalori.sim.run_learning_curve import write_csv
 from kalori.sim.users import Portion, VirtualUser, make_users, meal_stream
 
@@ -44,6 +45,8 @@ class Step(NamedTuple):
     class_corrected: bool
     past_corrections: float
     regret: float
+    true_reward: float = 0.0  # ödülün GERÇEK hatayla hesaplanmışı (karşılaştırma ölçütü)
+    log_std: float = 0.0  # bağlamdaki posterior log_std
 
 
 def load_config(path: Path = CONFIG) -> dict:
@@ -63,6 +66,44 @@ class _Fixed:
         return None
 
 
+CONTEXT_FEATURES = ("top1_prob", "margin12", "plate_found", "posterior_log_std", "past_corrections")
+REWARD_MODES = ("observed", "quick_expected")
+_MEAN_ABS_NORMAL = math.sqrt(2 / math.pi)  # E|N(0,1)|
+
+
+class MaskedLinTS(LinTS):
+    """Özellik ablation'ı: seçilen bağlam özellikleri bandit'e 0 olarak verilir (öğrenme ve seçim). Isınmadaki kural
+    politikası gerçek bağlamı görür; yalnız bandit kısmı maskelenir."""
+
+    def __init__(self, drop: Sequence[str] = (), **kwargs):
+        unknown = set(drop) - set(CONTEXT_FEATURES)
+        if unknown:
+            raise ValueError(f"bilinmeyen bağlam özelliği: {sorted(unknown)}")
+        super().__init__(**kwargs)
+        self.drop = tuple(drop)
+
+    def _mask(self, ctx: dict) -> dict:
+        return {**ctx, **{k: 0.0 for k in self.drop}}
+
+    def select(self, ctx: dict) -> tuple[str, str]:
+        if self.t < self.warmup:
+            return super().select(ctx)  # kural: gerçek bağlam
+        return super().select(self._mask(ctx))
+
+    def update(self, ctx: dict, action: str, r: float) -> None:
+        super().update(self._mask(ctx), action, r)
+
+
+def apply_reward_mode(outcome: Outcome, post: dict, mode: str) -> Outcome:
+    """G-008: "quick_expected" kipinde dokunulmadan kabul edilen tahmin (`slider_untouched`; gözlenen hata 0 görünür)
+    modelin KENDİ beklenen hatasıyla ödüllendirilir: E|log hata| = log_std·√(2/π). Gerçek hata değişmez."""
+    if mode not in REWARD_MODES:
+        raise ValueError(f"reward_mode {REWARD_MODES} değerlerinden biri olmalı: {mode!r}")
+    if mode == "quick_expected" and outcome.label_type == "slider_untouched":
+        return outcome._replace(log_err=post["log_std"] * _MEAN_ABS_NORMAL)
+    return outcome
+
+
 def _policy(name: str, user: VirtualUser, config: dict):
     rules = config["rules"]
     if name == "always_topk":
@@ -72,7 +113,13 @@ def _policy(name: str, user: VirtualUser, config: dict):
     if name == "rules":
         return _Fixed(lambda ctx: rule_policy(ctx, **rules), "rules")
     if name == "bandit":
-        return LinTS(v=config["v"], warmup=config["warmup_meals"], seed=user.seed, rules=rules)
+        return MaskedLinTS(
+            drop=config.get("drop_features", ()),
+            v=config["v"],
+            warmup=config["warmup_meals"],
+            seed=user.seed,
+            rules=rules,
+        )
     raise ValueError(f"bilinmeyen politika: {name}")
 
 
@@ -107,7 +154,12 @@ def run_policy(
         action, source = policy.select(ctx)
 
         outcomes = {
-            a: play(a, draw, true_post, user, portion.grams, i, ctx["plate_found"], costs, rules) for a in ACTIONS
+            a: apply_reward_mode(
+                play(a, draw, true_post, user, portion.grams, i, ctx["plate_found"], costs, rules),
+                true_post,
+                config.get("reward_mode", "observed"),
+            )
+            for a in ACTIONS
         }
         chosen = outcomes[action]
         rewards = {a: o.reward(weights) for a, o in outcomes.items()}
@@ -125,6 +177,8 @@ def run_policy(
                 chosen.class_corrected,
                 ctx["past_corrections"],
                 max(rewards.values()) - r,
+                chosen.true_reward(weights),
+                ctx["posterior_log_std"],
             )
         )
         if chosen.label_type is not None:
