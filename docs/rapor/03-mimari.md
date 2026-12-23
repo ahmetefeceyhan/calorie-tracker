@@ -73,4 +73,12 @@ SHA-256 ve boyut tutar; indirme ekranı dosyayı `.part` olarak indirir, hash do
 
 ## Bileşen diyagramı
 
-_Figür: `docs/rapor/fig/03-mimari.png` (çizilecek). Kaynak: yukarıdaki akış ve `docs/YAPI.md` bağımlılık şeması._
+![Bileşen diyagramı](fig/03-mimari.png)
+
+_Şekil 3.1. Bileşenler ve bağımlılık yönü._
+- Ekranlar (M7) ve ajan (M5) yalnız `core/ports.dart` arayüzlerini görür.
+- Modüller (M1–M4, M6) bu arayüzleri uygular; somut sınıflar yalnız `bootstrap.dart`'ta bağlanır.
+- Model dosyaları ilk açılışta GitHub Releases'tan indirilip SHA-256 ile doğrulanır.
+- Günlük ve kişisel model durumu cihazdaki SQLite'ta kalır.
+
+Figür kaynağı: `python -m kalori.report.architecture`.
