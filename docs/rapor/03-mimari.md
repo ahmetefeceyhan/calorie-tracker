@@ -39,7 +39,8 @@ Ayrıntı: `docs/YAPI.md`. Özet:
 - **M5 ve M7 somut modül sınıflarını hiç import etmez.** Somut sınıflar yalnızca `bootstrap.dart`'ta (tek composition
   root) adıyla geçer.
 - **Sahte modüller.** Her arayüzün deterministik sahtesi var (`core/fakes.dart`). Üç kişi birbirini beklemeden çalıştı:
-  uygulama ilk günden sahtelerle uçtan uca çalıştı, gerçek modüller hazır oldukça tek satırla değiştirildi.
+  uygulama ilk günden sahtelerle uçtan uca çalıştı, gerçek modüller hazır oldukça tek satırla değiştirildi. MVP'de
+  (`v0.1-mvp`, 23 Aralık) uygulamada sahte modül kalmadı; sahteler yalnız testlerde kullanılıyor.
 - **Sözleşmeler.** Modüller arası veri `contracts/*.schema.json` ile tanımlıdır. Python ve Dart aynı şemaları ve aynı
   golden örnekleri (`contracts/examples/`) test eder; bir taraf değişirse öbürünün testi kırılır.
 - **Python ↔ Dart eşitliği.** Eğitim ve simülasyon Python'da, çıkarım Dart'ta. Aynı sayıyı üretmesi gereken her
