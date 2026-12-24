@@ -13,7 +13,8 @@ Depo zaten herkese açık; v1.0, teslim edilen hâlin etiketlenmiş ve kurulabil
 - [ ] Android APK derlendi ve telefonda kurulup açıldı (aşağıda)
 - [ ] GitHub release `v1.0` yayımlandı: APK + aşağıdaki not
 - [ ] Depo açıklaması ve konu etiketleri (aşağıda)
-- [ ] Rapor PDF'i (varsa) release'e eklendi
+- [ ] Rapor PDF'i release'e eklendi: `cd ml && pip install -e ".[report]" && python -m kalori.report.build_pdf`
+  → `ml/runs/rapor/rapor.pdf` (Chrome gerekir; yoksa aynı yerdeki HTML tarayıcıdan PDF'e basılır)
 
 ## Android APK
 
