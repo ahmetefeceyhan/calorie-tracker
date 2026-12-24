@@ -32,3 +32,66 @@ _Yorum: Claude ile birlikte yazılacak._
 _Cihaz ölçümleri (#34):_ ilk cevap süresi, bellek, gerçek kullanımda düşme oranı ve nedenleri.
 
 [17:01:46] $ git -C .. -c user.name='Efe (Colab)' -c user.email='ahmetefeceyhan@users.noreply.github.com' checkout -q -B colab/m5-results
+[17:01:46] $ git -C .. -c user.name='Efe (Colab)' -c user.email='ahmetefeceyhan@users.noreply.github.com' add -f docs/rapor/08-m5-ajan.md data/m5_agent
+[17:01:46] $ git -C .. -c user.name='Efe (Colab)' -c user.email='ahmetefeceyhan@users.noreply.github.com' commit -q -m 'M5: fine-tune sonuçları (Colab, gözetimsiz)' || true
+[17:01:46] $ git -C .. -c user.name='Efe (Colab)' -c user.email='ahmetefeceyhan@users.noreply.github.com' push -q -f origin colab/m5-results
+remote: 
+remote: Create a pull request for 'colab/m5-results' on GitHub by visiting:        
+remote:      https://github.com/ahmetefeceyhan/calorie-tracker/pull/new/colab/m5-results        
+remote: 
+[17:01:48] GitHub dalı: colab/m5-results
+[17:01:48] $ pip install -q "litert-torch==0.12.0"
+[17:02:04] $ litert-torch export_hf runs/fg-lora/merged --output_dir=runs/fg-litertlm --bundle_litert_lm=True --litert_lm_model_type_override=function_gemma --use_jinja_template=True --quantization_recipe=dynamic_wi8_afp32 '--prefill_lengths=[256]' --cache_length=1024
+W1224 17:02:10.249000 185148 torch/utils/_pytree.py:630] <enum 'KernelPreference'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+W1224 17:02:11.963000 185148 torch/utils/_pytree.py:630] <enum 'ScaleCalculationMode'> is an Enum subclass and is now natively supported by torch.compile as an opaque value type. Calling register_constant() on Enum subclasses is deprecated and will be an error in a future release.
+[ERROR] `mlp_only_layers` is part of Qwen3_5TextConfig.__init__'s signature, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.13/dist-packages/transformers/models/qwen3_5/modular_qwen3_5.py.
+[ERROR] `deepstack_visual_indexes` is part of Qwen3_5VisionConfig.__init__'s signature, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.13/dist-packages/transformers/models/qwen3_5/modular_qwen3_5.py.
+Traceback (most recent call last):
+  File "/usr/local/bin/litert-torch", line 3, in <module>
+    from litert_torch.cli import main
+  File "/usr/local/lib/python3.13/dist-packages/litert_torch/cli.py", line 20, in <module>
+    from litert_torch.generative.export_hf import export as hf_export_lib
+  File "/usr/local/lib/python3.13/dist-packages/litert_torch/generative/export_hf/export.py", line 33, in <module>
+    from litert_torch.generative.export_hf.core import export_lib
+  File "/usr/local/lib/python3.13/dist-packages/litert_torch/generative/export_hf/core/export_lib.py", line 54, in <module>
+    from litert_torch.generative.tools import tokenizer_to_sentencepiece_lib as tokenizer_lib
+  File "/usr/local/lib/python3.13/dist-packages/litert_torch/generative/tools/tokenizer_to_sentencepiece_lib.py", line 37, in <module>
+    from sentencepiece import sentencepiece_model_pb2 as spm_model
+  File "/usr/local/lib/python3.13/dist-packages/sentencepiece/sentencepiece_model_pb2.py", line 12, in <module>
+    _runtime_version.ValidateProtobufRuntimeVersion(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        _runtime_version.Domain.PUBLIC,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        'sentencepiece_model.proto'
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/google/protobuf/runtime_version.py", line 100, in ValidateProtobufRuntimeVersion
+    _ReportVersionError(
+    ~~~~~~~~~~~~~~~~~~~^
+        'Detected incompatible Protobuf Gencode/Runtime versions when loading'
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f' {location}: gencode {gen_version} runtime {version}. Runtime version'
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f' cannot be older than the linked gencode version. {error_prompt}'
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/usr/local/lib/python3.13/dist-packages/google/protobuf/runtime_version.py", line 50, in _ReportVersionError
+    raise VersionError(msg)
+google.protobuf.runtime_version.VersionError: Detected incompatible Protobuf Gencode/Runtime versions when loading sentencepiece_model.proto: gencode 7.36.1 runtime 6.33.6. Runtime version cannot be older than the linked gencode version. See Protobuf version guarantees at https://protobuf.dev/support/cross-version-runtime-guarantee.
+[17:02:16] HATA:
+Traceback (most recent call last):
+  File "/tmp/ipykernel_1592/256331879.py", line 77, in <cell line: 0>
+    run("litert-torch export_hf runs/fg-lora/merged --output_dir=runs/fg-litertlm --bundle_litert_lm=True "
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "--litert_lm_model_type_override=function_gemma --use_jinja_template=True "
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        "--quantization_recipe=dynamic_wi8_afp32 '--prefill_lengths=[256]' --cache_length=1024")
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/ipykernel_1592/256331879.py", line 18, in run
+    raise RuntimeError(f"başarısız: {cmd} (ayrıntı {LOG})")
+RuntimeError: başarısız: litert-torch export_hf runs/fg-lora/merged --output_dir=runs/fg-litertlm --bundle_litert_lm=True --litert_lm_model_type_override=function_gemma --use_jinja_template=True --quantization_recipe=dynamic_wi8_afp32 '--prefill_lengths=[256]' --cache_length=1024 (ayrıntı run_unattended.log)
+
+[17:02:16] $ git -C .. -c user.name='Efe (Colab)' -c user.email='ahmetefeceyhan@users.noreply.github.com' checkout -q -B colab/m5-results
