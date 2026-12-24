@@ -185,6 +185,9 @@ class _Recording implements LlmBackend {
     last = null;
     return last = await inner.generate(contextLine, userText);
   }
+
+  @override
+  Future<void> close() => inner.close();
 }
 
 String _mb(int bytes) => '${(bytes / (1 << 20)).toStringAsFixed(0)} MB';

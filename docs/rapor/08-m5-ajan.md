@@ -65,7 +65,26 @@ Modelin çıktısı uygulanmadan önce denetlenir. Aşağıdaki durumların heps
 | `error` | model hata fırlattı (ör. bellek) |
 | `invalidCall` | çağrı `tools.json`'a uymuyor (bilinmeyen araç/argüman, eksik zorunlu argüman, tip, enum, aralık) ya da bağlamla çelişiyor (adaylarda olmayan `class_id`, başka `photo_id`, okunamayan zaman) |
 | `noCall` | hiçbir araç çağrılmadı |
+| `busy` | zaman aşımına uğramış önceki üretim hâlâ sürüyor; ikinci üretim başlatılmaz |
+| `disabled` | model art arda 3 kez zaman aşımı/hata verdi ya da işletim sistemi bellek uyarısı geldi; oturumun geri kalanında çağrılmaz |
 | uygulanamaz | çağrı geçerli ama bu adımda anlamsız (ör. kullanıcı listeyi reddettikten sonra `show_topk`) |
+
+`busy` ve `disabled`, cihazdaki modelin iki gerçek riskine karşıdır:
+- **Durmayan üretim.** Zaman aşımı modeli durdurmaz. Kullanıcı ikinci kez yazınca ikinci bir üretim başlasaydı iki üretim
+  aynı anda bellekte olurdu.
+- **Sürekli başarısız model.** Her istekte yeniden denenseydi kullanıcı her seferinde 3 sn beklerdi.
+
+Bellek uyarısı (`didHaveMemoryPressure`) yalnız dil modelini bırakır (~300 MB). Tanıma ve geometri modelleri akış için
+gerekli olduğundan kalır.
+
+Senaryolar:
+- **Uçak modu:** model inmemişse `notLoaded`.
+- **Bozuk dosya:** SHA-256 indirmede denetlenir; diskte sonradan bozulan dosya `loadError` verir ve model o oturumda
+  kapanır.
+- **Düşük bellek:** `error`, ardından `disabled`, ya da işletim sistemi uyarısıyla `disabled`.
+
+Hepsi sahte modelle test edildi (`llm_agent_test.dart`, `app_smoke_test.dart`). Gerçek modelle bozuk dosya denemesi
+cihazda yapılacak (#34).
 
 Şema denetimi Python'daki `dialogs.validate_call` ile aynı kurallardır. Elle yazılmış test setindeki her beklenen çağrı
 Dart doğrulayıcısından da geçer (`llm_agent_test.dart`).

@@ -14,14 +14,34 @@ import 'tools.dart';
 ///   - model hata fırlattı ([FallbackReason.error])
 ///   - çağrı tools.json'a ya da bağlama uymuyor ([FallbackReason.invalidCall])
 ///   - hiçbir araç çağrılmadı ([FallbackReason.noCall])
+///   - zaman aşımına uğramış önceki üretim hâlâ sürüyor ([FallbackReason.busy]); ikinci üretim başlatılmaz, çünkü
+///     `Future.timeout` modeli durdurmaz ve iki üretim üst üste belleği ikiye katlar
+///   - model art arda [maxConsecutiveFailures] kez zaman aşımı/hata verdi ya da bellek baskısı geldi ([release]):
+///     o oturumda bir daha çağrılmaz ([FallbackReason.disabled])
 /// Düşmeler [stats]'ta sayılır (rapor metriği: durum makinesine düşme oranı, #34).
 class LlmAgent {
   final LlmBackend backend;
   final ToolSchemas schemas;
   final Duration timeout;
+  final int maxConsecutiveFailures;
   final LlmStats stats = LlmStats();
 
-  LlmAgent(this.backend, this.schemas, {this.timeout = const Duration(seconds: 3)});
+  Future<void>? _inflight;
+  int _consecutiveFailures = 0;
+  bool _disabled = false;
+
+  LlmAgent(this.backend, this.schemas, {this.timeout = const Duration(seconds: 3), this.maxConsecutiveFailures = 3});
+
+  /// Model bu oturumda kapatıldı mı (art arda hata ya da bellek baskısı).
+  bool get disabled => _disabled;
+
+  /// Bellek baskısında (işletim sistemi uyarısı) modeli bırakır ve oturumun geri kalanında kapatır.
+  /// Sürmekte olan bir üretim varsa onun bitmesi beklenir.
+  Future<void> release() async {
+    _disabled = true;
+    await _inflight;
+    await backend.close();
+  }
 
   /// Modelin girdisi: bağlam tek satır JSON (eğitim verisiyle birebir aynı, `docs/AJAN_DIYALOG.md`).
   static String contextLine(AgentContext ctx) => jsonEncode(ctx.toJson());
@@ -33,17 +53,26 @@ class LlmAgent {
   }
 
   Future<LlmOutcome> _interpret(AgentContext ctx, String userText) async {
+    if (_disabled) return const LlmFallback(FallbackReason.disabled);
+    if (_inflight != null) return const LlmFallback(FallbackReason.busy);
     if (!backend.isReady) return const LlmFallback(FallbackReason.notLoaded);
     final List<RawToolCall> raw;
+    final generation = Future.sync(() => backend.generate(contextLine(ctx), userText));
+    // Zaman aşımından sonra da üretim bitene kadar "meşgul": sonucu ve hatası yutulur.
+    final done = generation.then<void>((_) {}, onError: (Object _) {});
+    _inflight = done;
+    unawaited(done.whenComplete(() => _inflight = null));
     try {
-      raw = await backend.generate(contextLine(ctx), userText).timeout(timeout);
+      raw = await generation.timeout(timeout);
     } on TimeoutException {
-      return const LlmFallback(FallbackReason.timeout);
+      return _failure(const LlmFallback(FallbackReason.timeout));
     } on LlmLoadException catch (e) {
-      return LlmFallback(FallbackReason.loadError, '$e');
+      return _failure(LlmFallback(FallbackReason.loadError, '$e'));
     } catch (e) {
-      return LlmFallback(FallbackReason.error, '$e');
+      return _failure(LlmFallback(FallbackReason.error, '$e'));
     }
+    // Model cevap verdi: çağrı geçersiz olsa da model çalışıyor demektir.
+    _consecutiveFailures = 0;
     if (raw.isEmpty) return const LlmFallback(FallbackReason.noCall);
     final calls = <ToolCall>[];
     for (final r in raw) {
@@ -52,6 +81,11 @@ class LlmAgent {
       calls.add(ToolCall(AgentTool.values.firstWhere((t) => t.wire == r.name), r.arguments));
     }
     return LlmCalls(calls);
+  }
+
+  LlmFallback _failure(LlmFallback f) {
+    if (++_consecutiveFailures >= maxConsecutiveFailures) _disabled = true;
+    return f;
   }
 
   /// Şemanın göremediği tutarlılık: sınıf ve fotoğraf bağlamdakiler, zaman damgası okunabilir.
@@ -82,6 +116,9 @@ abstract interface class LlmBackend {
   /// [contextLine] + [userText] → sıradaki araç çağrıları (boş liste = araç yok).
   /// Yükleme sorunu [LlmLoadException], diğer her hata olduğu gibi fırlatılır.
   Future<List<RawToolCall>> generate(String contextLine, String userText);
+
+  /// Modeli bellekten bırakır.
+  Future<void> close();
 }
 
 class LlmLoadException implements Exception {
@@ -122,7 +159,7 @@ class LlmFallback extends LlmOutcome {
   String toString() => 'LlmFallback(${reason.name}${detail == null ? '' : ': $detail'})';
 }
 
-enum FallbackReason { notLoaded, loadError, timeout, error, invalidCall, noCall }
+enum FallbackReason { notLoaded, loadError, timeout, error, invalidCall, noCall, busy, disabled }
 
 /// Düşme sayaçları (#34 raporu: "durum makinesine düşme oranı" ve nedenleri).
 class LlmStats {

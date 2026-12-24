@@ -28,6 +28,10 @@ class FakeBackend implements LlmBackend {
     if (error != null) throw error!;
     return reply;
   }
+
+  int closed = 0;
+  @override
+  Future<void> close() async => closed++;
 }
 
 /// Kayıttaki kesir ve zamanı da tutan sahte araçlar.
@@ -155,6 +159,61 @@ void main() {
       expect((await interpret(FakeBackend(const [])) as LlmFallback).reason, FallbackReason.noCall);
     });
 
+    test(
+      'zaman aşımına uğrayan üretim sürerken ikinci üretim başlatılmaz (busy); bitince model yine çağrılır',
+      () async {
+        final b = FakeBackend([
+          call('show_topk', {'k': 3}),
+        ], delay: const Duration(milliseconds: 150));
+        final agent = LlmAgent(b, schemas, timeout: const Duration(milliseconds: 20));
+        expect((await agent.interpret(ctx, 'a') as LlmFallback).reason, FallbackReason.timeout);
+        expect((await agent.interpret(ctx, 'b') as LlmFallback).reason, FallbackReason.busy);
+        expect(b.seen, hasLength(1), reason: 'meşgulken model çağrılmaz');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        final fast = LlmAgent(b, schemas);
+        expect(await fast.interpret(ctx, 'c'), isA<LlmCalls>());
+        expect((await agent.interpret(ctx, 'd') as LlmFallback).reason, FallbackReason.timeout, reason: 'busy bitti');
+      },
+    );
+
+    test('art arda 3 hata → oturumun geri kalanında model çağrılmaz (disabled)', () async {
+      final b = FakeBackend(const [], error: StateError('bellek yetmedi'));
+      final agent = LlmAgent(b, schemas);
+      for (var i = 0; i < 3; i++) {
+        expect((await agent.interpret(ctx, '$i') as LlmFallback).reason, FallbackReason.error);
+      }
+      expect(agent.disabled, isTrue);
+      expect((await agent.interpret(ctx, 'x') as LlmFallback).reason, FallbackReason.disabled);
+      expect(b.seen, hasLength(3));
+    });
+
+    test('arada bir cevap (geçersiz bile olsa) hata sayacını sıfırlar', () async {
+      final b = FakeBackend(const [], error: StateError('geçici'));
+      final agent = LlmAgent(b, schemas);
+      await agent.interpret(ctx, '1');
+      await agent.interpret(ctx, '2');
+      final ok = FakeBackend([call('format_disk', {})]);
+      final mixed = _Switch([b, ok, b, b]);
+      final agent2 = LlmAgent(mixed, schemas);
+      for (var i = 0; i < 4; i++) {
+        await agent2.interpret(ctx, '$i');
+      }
+      expect(agent2.disabled, isFalse, reason: 'hata, hata değil, hata, hata: art arda en çok 2');
+      expect(agent.disabled, isFalse);
+    });
+
+    test('bellek baskısı → model bırakılır ve kapatılır', () async {
+      final b = FakeBackend([
+        call('show_topk', {'k': 3}),
+      ]);
+      final agent = LlmAgent(b, schemas);
+      expect(await agent.interpret(ctx, 'a'), isA<LlmCalls>());
+      await agent.release();
+      expect(b.closed, 1);
+      expect((await agent.interpret(ctx, 'b') as LlmFallback).reason, FallbackReason.disabled);
+      expect(agent.stats.fallbacks, {FallbackReason.disabled: 1});
+    });
+
     test('düşme oranı sayılır', () async {
       final b = FakeBackend([
         call('show_topk', {'k': 5}),
@@ -237,4 +296,20 @@ void main() {
       expect(agent.stats.fallbackRate, 1);
     });
   });
+}
+
+/// Sırayla bir sonraki backend'e devreden sahte (karışık başarı/hata dizisi için).
+class _Switch implements LlmBackend {
+  final List<FakeBackend> seq;
+  var _i = 0;
+  _Switch(this.seq);
+
+  @override
+  bool get isReady => true;
+
+  @override
+  Future<List<RawToolCall>> generate(String contextLine, String userText) => seq[_i++].generate(contextLine, userText);
+
+  @override
+  Future<void> close() async {}
 }

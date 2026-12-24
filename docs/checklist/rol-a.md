@@ -96,6 +96,8 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
 ## Faz 5 — Ölçüm, demo, rapor
 
 - [ ] LLM düşme senaryoları (bilerek bozulmuş model, uçak modu, düşük bellek)
+  → kodda: `busy` (süren üretim), `disabled` (art arda 3 hata ya da bellek uyarısı); sahte modelle testli. Gerçek modelle
+    cihaz denemesi kaldı
 - [ ] Gecikme (foto → sonuç, ms), bellek (MB), pil — en az 1 iPhone + 1 Android, tablo `docs/rapor/09-degerlendirme.md`'ye
   → gecikme ve bellek iki cihazda ölçüldü (#93, #99); pil ve dil modeliyle ölçüm kaldı (#34)
 - [ ] Demo senaryosu + prova (tartı ile birkaç örnek)
