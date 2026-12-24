@@ -25,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'llm_cases.g.dart';
 
 /// Uygulamadaki LlmAgent zaman aşımı; bunu aşan çağrılar uygulamada düşer.
-const _appTimeout = Duration(seconds: 3);
+const _appTimeout = Duration(seconds: 10); // LlmAgent varsayılanı
 
 void main() => runApp(const MaterialApp(home: LlmBenchPage()));
 
@@ -81,7 +81,7 @@ class _LlmBenchPageState extends State<LlmBenchPage> {
     final backend = _Recording(
       EdgeAiBackend(modelPath: dl.fileFor(spec).path, toolsJson: toolsJson, preferredBackend: preferred),
     );
-    // Doğruluk için uzun zaman aşımı; uygulamadaki 3 sn'yi aşanlar ayrıca sayılır.
+    // Doğruluk için uzun zaman aşımı; uygulamadaki 10 sn'yi aşanlar ayrıca sayılır.
     final agent = LlmAgent(backend, ToolSchemas.parse(toolsJson), timeout: const Duration(minutes: 2));
 
     final cases = [
@@ -135,7 +135,7 @@ class _LlmBenchPageState extends State<LlmBenchPage> {
     _say('|---|---|');
     _say('| örnek | $n |');
     _say('| gecikme medyan / p90 / en kötü | ${q(.5)} / ${q(.9)} / ${ms.last} ms |');
-    _say('| 3 sn\'yi aşan (uygulamada düşer) | $overApp (${_pct(overApp, n)}) |');
+    _say('| 10 sn\'yi aşan (uygulamada düşer) | $overApp (${_pct(overApp, n)}) |');
     _say('| araç adları doğru (name_acc) | ${_pct(nameOk, n)} |');
     _say('| durum makinesine düşme (çağrı yok dahil) | ${_pct(s.fallbackCount, s.calls)} |');
     for (final MapEntry(:key, :value) in s.fallbacks.entries) {

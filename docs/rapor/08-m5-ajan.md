@@ -61,7 +61,7 @@ Modelin çıktısı uygulanmadan önce denetlenir. Aşağıdaki durumların heps
 |---|---|
 | `notLoaded` | model inmemiş ya da ayarlardan kapalı |
 | `loadError` | model dosyası açılamadı |
-| `timeout` | cevap 3 sn içinde gelmedi |
+| `timeout` | cevap 10 sn içinde gelmedi (cihaz ölçümüne göre, `09-degerlendirme.md`) |
 | `error` | model hata fırlattı (ör. bellek) |
 | `invalidCall` | çağrı `tools.json`'a uymuyor (bilinmeyen araç/argüman, eksik zorunlu argüman, tip, enum, aralık) ya da bağlamla çelişiyor (adaylarda olmayan `class_id`, başka `photo_id`, okunamayan zaman) |
 | `unmentionedClass` | model seçili yemekten başka bir sınıf seçti ama o yemeğin adı metinde geçmiyor (sessiz yanlış yemek koruması, aşağıda Sonuçlar) |
@@ -73,7 +73,7 @@ Modelin çıktısı uygulanmadan önce denetlenir. Aşağıdaki durumların heps
 `busy` ve `disabled`, cihazdaki modelin iki gerçek riskine karşıdır:
 - **Durmayan üretim.** Zaman aşımı modeli durdurmaz. Kullanıcı ikinci kez yazınca ikinci bir üretim başlasaydı iki üretim
   aynı anda bellekte olurdu.
-- **Sürekli başarısız model.** Her istekte yeniden denenseydi kullanıcı her seferinde 3 sn beklerdi.
+- **Sürekli başarısız model.** Her istekte yeniden denenseydi kullanıcı her seferinde 10 sn beklerdi.
 
 Bellek uyarısı (`didHaveMemoryPressure`) yalnız dil modelini bırakır (~300 MB). Tanıma ve geometri modelleri akış için
 gerekli olduğundan kalır.
@@ -95,8 +95,11 @@ Dart doğrulayıcısından da geçer (`llm_agent_test.dart`).
 - `estimate_grams(class_id)`: o sınıfla yeniden tahmin, ardından gramaj adımı.
 - `lookup_nutrition(name)`: deterministik yol, LLM'in sadeleştirdiği adla ("gözlemeydi o" → "gözleme").
 
-Düşme senaryolarının hepsi sahte modelle test edildi (`llm_agent_test.dart`). Gerçek modelle cihazdaki düşme oranı #34'te
-ölçülecek.
+Düşme senaryolarının hepsi sahte modelle test edildi (`llm_agent_test.dart`). Gerçek modelle cihazdaki düşme oranı
+%13,9 (72 örnekte 7 çağrısız, 3 korumaya takılan); ayrıntı `09-degerlendirme.md`.
+
+Model çalışırken kamera ekranındaki bekleme göstergesinin altında "Düşünüyorum…" yazar (`StateMachineAgent.onThinking`
+→ `MealFlow.thinking`). Model hata verse ya da süre dolsa da yazı kalkar.
 
 Cihazda model `flutter_edge_ai` ve LiteRT-LM motoruyla çalışır (`edge_ai_backend.dart`):
 - Her istek yeni bir sohbet açar (FunctionGemma tek turludur).

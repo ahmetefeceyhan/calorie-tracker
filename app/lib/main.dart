@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_edge_ai/flutter_edge_ai.dart' show PreferredBackend;
 
 import 'bootstrap.dart';
 import 'm2_geometry/plate_split.dart';
@@ -37,6 +38,8 @@ Future<void> main() async {
           EdgeAiBackend(
             modelPath: downloader.fileFor(llmSpec).path,
             toolsJson: toolsJson,
+            // Tablette yüklemeyi 13,8 → 8,5 sn'ye indirdi (#34); GPU açılamazsa motor CPU'ya düşer.
+            preferredBackend: PreferredBackend.gpu,
             enabled: () => services.settings.llmEnabled,
           ),
           ToolSchemas.parse(toolsJson),

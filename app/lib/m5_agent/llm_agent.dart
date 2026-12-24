@@ -10,7 +10,9 @@ import 'tools.dart';
 /// başarısızlığını yakalar. Kural: LLM yalnızca bir YARDIMCIDIR. Şu durumların hepsinde [LlmFallback] döner ve
 /// çağıran (StateMachineAgent) deterministik yola devam eder:
 ///   - model yok / yüklenemedi ([FallbackReason.notLoaded], [FallbackReason.loadError])
-///   - süre aşıldı ([timeout], varsayılan 3 sn) ([FallbackReason.timeout])
+///   - süre aşıldı ([timeout], varsayılan 10 sn) ([FallbackReason.timeout]). Galaxy Tab S6 Lite'ta (GPU) çağrı başına
+///     medyan 4,7 sn, en kötü 6,7 sn ölçüldü (#34); 10 sn bunun üstünde pay bırakır, kullanıcı beklerken
+///     "Düşünüyorum…" görür (StateMachineAgent.onThinking)
 ///   - model hata fırlattı ([FallbackReason.error])
 ///   - çağrı tools.json'a ya da bağlama uymuyor ([FallbackReason.invalidCall])
 ///   - hiçbir araç çağrılmadı ([FallbackReason.noCall])
@@ -30,7 +32,7 @@ class LlmAgent {
   int _consecutiveFailures = 0;
   bool _disabled = false;
 
-  LlmAgent(this.backend, this.schemas, {this.timeout = const Duration(seconds: 3), this.maxConsecutiveFailures = 3});
+  LlmAgent(this.backend, this.schemas, {this.timeout = const Duration(seconds: 10), this.maxConsecutiveFailures = 3});
 
   /// Model bu oturumda kapatıldı mı (art arda hata ya da bellek baskısı).
   bool get disabled => _disabled;

@@ -17,7 +17,8 @@
   ile ölçekten bağımsız hacim (`m2-depth-v1`, #35); çoklu kap (#36). Python prototipi ve Dart portu golden testlerle aynı.
 - **M3 Kişisel gramaj:** hiyerarşik Bayes + k-NN; FPB + Nutrition5k öncülü.
 - **M4 Soru politikası:** lineer Thompson sampling (ilk 10 öğün kural politikası).
-- **M5 Ajan:** deterministik durum makinesi; serbest metin için isteğe bağlı FunctionGemma.
+- **M5 Ajan:** deterministik durum makinesi; serbest metin için isteğe bağlı FunctionGemma (cihazda GPU, ~4,7 sn,
+  beklerken "Düşünüyorum…").
 - **M6 Besin:** USDA FoodData Central (SR Legacy) değerleri, 25 sınıf.
 
 ### Ölçüm ve değerlendirme

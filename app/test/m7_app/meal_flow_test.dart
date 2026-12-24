@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kalori_ajan/bootstrap.dart';
 import 'package:kalori_ajan/core/contracts.dart';
 import 'package:kalori_ajan/core/ports.dart';
+import 'package:kalori_ajan/m5_agent/llm_agent.dart';
 import 'package:kalori_ajan/m5_agent/tools.dart';
 import 'package:kalori_ajan/m7_app/app.dart';
 import 'package:kalori_ajan/m7_app/class_names.dart';
@@ -129,6 +132,32 @@ void main() {
     expect(meal.predictedG, isNull);
     expect(meal.top1ClassId, 3, reason: 'hiçbiri seçilse de top-1 tahmini past_corrections için saklanır');
     expect(find.text('mercimek köftesi · 150 g · 180 kcal kaydedildi'), findsOneWidget);
+  });
+
+  testWidgets('dil modeli serbest metni yorumlarken "Düşünüyorum…" görünür, bitince kalkar (#34)', (tester) async {
+    final backend = _SlowBackend();
+    final llm = LlmAgent(backend, ToolSchemas.parse(File('../contracts/tools.json').readAsStringSync()));
+    await tester.pumpWidget(KaloriApp(services: services, names: names, capture: FakeCapture(), llm: llm));
+    await tester.tap(find.byKey(CameraScreen.cameraKey));
+    await tester.pumpAndSettle();
+    expect(find.byKey(CameraScreen.thinkingKey), findsNothing);
+
+    await tester.tap(find.byKey(ResultScreen.noneKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'mercimek köftesi');
+    await tester.tap(find.text('Tamam'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(backend.asked, 'mercimek köftesi');
+    expect(find.text('Düşünüyorum…'), findsOneWidget);
+
+    backend.reply.complete(const []); // çağrı yok → durum makinesi devam eder
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byKey(CameraScreen.thinkingKey), findsNothing);
+    expect(find.text('mercimek köftesi: yaklaşık kaç gram?'), findsOneWidget);
   });
 
   testWidgets('sonuç ekranında geri → öğün yazılmaz, kamera ekranına dönülür', (tester) async {
@@ -285,4 +314,22 @@ class _JsonBundle extends CachingAssetBundle {
 
   @override
   Future<String> loadString(String key, {bool cache = true}) async => files[key]!;
+}
+
+/// Yanıtı test bitirene kadar bekleten sahte dil modeli.
+class _SlowBackend implements LlmBackend {
+  final reply = Completer<List<RawToolCall>>();
+  String? asked;
+
+  @override
+  bool get isReady => true;
+
+  @override
+  Future<List<RawToolCall>> generate(String contextLine, String userText) {
+    asked = userText;
+    return reply.future;
+  }
+
+  @override
+  Future<void> close() async {}
 }
