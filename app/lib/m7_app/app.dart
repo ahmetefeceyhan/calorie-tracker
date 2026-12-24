@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../bootstrap.dart';
@@ -39,7 +41,7 @@ class KaloriApp extends StatefulWidget {
   State<KaloriApp> createState() => _KaloriAppState();
 }
 
-class _KaloriAppState extends State<KaloriApp> {
+class _KaloriAppState extends State<KaloriApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final _flow = MealFlow(
     widget.services,
@@ -48,6 +50,26 @@ class _KaloriAppState extends State<KaloriApp> {
     className: widget.names.of,
   );
   late final PhotoCapture _capture = widget.capture ?? ImagePickerCapture();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// İşletim sistemi bellek uyarısı (#34): dil modeli (~300 MB) bırakılır, ajan durum makinesiyle sürer.
+  /// Tanıma ve geometri modelleri akışın kendisi için gerekli, onlara dokunulmaz.
+  @override
+  void didHaveMemoryPressure() {
+    final llm = widget.llm;
+    if (llm != null && !llm.disabled) unawaited(llm.release());
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(

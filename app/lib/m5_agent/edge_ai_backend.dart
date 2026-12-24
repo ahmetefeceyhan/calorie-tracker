@@ -77,6 +77,7 @@ class EdgeAiBackend implements LlmBackend {
     }();
   }
 
+  @override
   Future<void> close() async {
     await _model?.close();
     _model = null;
