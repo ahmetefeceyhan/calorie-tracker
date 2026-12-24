@@ -104,13 +104,33 @@ Cihazda model `flutter_edge_ai` ve LiteRT-LM motoruyla çalışır (`edge_ai_bac
 
 ## Sonuçlar
 
-_Fine-tune'dan sonra doldurulacak (#28, Colab):_ `python -m kalori.m5_agent.evaluate` çıktısı, kategori başına geçersiz
-çıktı oranı, araç adı doğruluğu ve tam eşleşme. Fine-tune öncesi (temel FunctionGemma) ve sonrası yan yana.
+Test seti: `data/m5_agent/dialogs_test.jsonl`, 72 kayıt, elle yazılmış ve eğitimden ayrı (sızıntı kontrolü). Metrikler `python -m kalori.m5_agent.evaluate`; açgözlü çözümleme.
+Koşu: Colab Tesla T4, 24.12.2026.
 
 | | geçersiz çıktı | araç adı doğruluğu | tam eşleşme |
 |---|---|---|---|
-| FunctionGemma 270M (fine-tune öncesi) | — | — | — |
-| + LoRA (bizim veri) | — | — | — |
+| FunctionGemma 270M (fine-tune öncesi) | %30,6 | %4,2 | %4,2 |
+| + LoRA (bizim veri) | %0,0 | %84,7 | %65,3 |
+
+Kategori başına:
+
+| kategori | n | araç adı (öncesi → sonrası) | tam eşleşme (öncesi → sonrası) |
+|---|---:|---:|---:|
+| addon | 6 | %0,0 → %83,3 | %0,0 → %50,0 |
+| alternatives | 4 | %0,0 → %100,0 | %0,0 → %100,0 |
+| confirm | 6 | %0,0 → %66,7 | %0,0 → %66,7 |
+| correct_known | 10 | %0,0 → %60,0 | %0,0 → %30,0 |
+| correct_unknown | 7 | %0,0 → %85,7 | %0,0 → %85,7 |
+| fraction | 6 | %0,0 → %100,0 | %0,0 → %66,7 |
+| fraction_time | 3 | %0,0 → %100,0 | %0,0 → %33,3 |
+| grams | 6 | %0,0 → %100,0 | %0,0 → %66,7 |
+| none | 6 | %50,0 → %83,3 | %50,0 → %83,3 |
+| nutrition | 4 | %0,0 → %100,0 | %0,0 → %100,0 |
+| plate | 4 | %0,0 → %100,0 | %0,0 → %75,0 |
+| time | 6 | %0,0 → %100,0 | %0,0 → %66,7 |
+| unsure | 4 | %0,0 → %50,0 | %0,0 → %50,0 |
+
+_Yorum: Claude ile birlikte yazılacak._
 
 _Cihaz ölçümleri (#34):_ ilk cevap süresi, bellek, gerçek kullanımda düşme oranı ve nedenleri.
 
