@@ -214,6 +214,59 @@ void main() {
       expect(agent.stats.fallbacks, {FallbackReason.disabled: 1});
     });
 
+    test('sessiz yanlış yemek: seçiliden başka sınıfın adı metinde geçmiyorsa düşer', () async {
+      expect(mentionsName('Pirinç pilavı', 'pilav olması lazım'), isTrue);
+      expect(mentionsName('Kebap', 'kebaptı bu'), isTrue);
+      expect(mentionsName('Yaprak sarma', 'sarma yedim mantı değil'), isTrue);
+      expect(mentionsName('Hünkar beğendi', 'HÜNKAR BEĞENDİYDİ o'), isTrue);
+      expect(mentionsName('Taze fasulye', 'pilav olması lazım'), isFalse);
+      expect(mentionsName('Ispanak', 'börek yedim, mücver değil'), isFalse);
+    });
+
+    /// Test setinin altın çağrıları ve fine-tune edilmiş modelin Colab çıktısı (`pred_lora.jsonl`) ajandan geçirilir.
+    Future<Map<String, LlmOutcome>> replay(String predPath) async {
+      final gold = [
+        for (final l in File('../data/m5_agent/dialogs_test.jsonl').readAsLinesSync())
+          if (l.trim().isNotEmpty) jsonDecode(l) as Map<String, Object?>,
+      ];
+      final preds = {
+        for (final l in File(predPath).readAsLinesSync())
+          if (l.trim().isNotEmpty) (jsonDecode(l) as Map)['id'] as String: (jsonDecode(l) as Map)['calls'] as List,
+      };
+      final out = <String, LlmOutcome>{};
+      for (final g in gold) {
+        final id = g['id']! as String;
+        final calls = predPath.endsWith('dialogs_test.jsonl') ? g['calls']! as List : preds[id]!;
+        final b = FakeBackend([
+          for (final c in calls.cast<Map<String, Object?>>())
+            call(c['name']! as String, (c['arguments']! as Map).cast<String, Object?>()),
+        ]);
+        out[id] = await LlmAgent(
+          b,
+          schemas,
+        ).interpret(AgentContext.fromJson((g['context']! as Map).cast()), g['user_text']! as String);
+      }
+      return out;
+    }
+
+    test('koruma test setinin 72 doğru çağrısından hiçbirini reddetmez', () async {
+      final out = await replay('../data/m5_agent/dialogs_test.jsonl');
+      final rejected = [
+        for (final MapEntry(:key, :value) in out.entries)
+          if (value is LlmFallback && value.reason != FallbackReason.noCall) '$key: $value',
+      ];
+      expect(rejected, isEmpty);
+    });
+
+    test('fine-tune edilmiş modelin sessiz yanlış yemek hataları yakalanır (t028, t030, t031)', () async {
+      final out = await replay('../data/m5_agent/pred_lora.jsonl');
+      final caught = [
+        for (final MapEntry(:key, :value) in out.entries)
+          if (value is LlmFallback && value.reason == FallbackReason.unmentionedClass) key,
+      ];
+      expect(caught, ['t028', 't030', 't031']);
+    });
+
     test('düşme oranı sayılır', () async {
       final b = FakeBackend([
         call('show_topk', {'k': 5}),
@@ -255,7 +308,8 @@ void main() {
     });
 
     test('estimate_grams → o sınıfla yeniden tahmin → slider → sınıflı kayıt', () async {
-      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'aslında pilavdı'));
+      // Bu testte adlar "Yemek <id>"; metin seçilen sınıfın adını anmalı (sessiz yanlış yemek koruması).
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'aslında yemek 7 idi'));
       final b = FakeBackend([
         call('estimate_grams', {'photo_id': 'p', 'class_id': 7}),
       ]);

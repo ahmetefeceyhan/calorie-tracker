@@ -18,6 +18,15 @@
       "bytes": 27883672,
       "required": false,
       "title": "Derinlik (porsiyon hacmi)"
+    },
+    {
+      "id": "m5_functiongemma",
+      "file": "m5_functiongemma_dyn8.litertlm",
+      "url": "https://github.com/ahmetefeceyhan/calorie-tracker/releases/download/m5-fg-v1/m5_functiongemma_dyn8.litertlm",
+      "sha256": "2605324da0eee154a33bfff39eada923a5060cee35c655084c0cb90755cedcd1",
+      "bytes": 286621696,
+      "required": false,
+      "title": "Dil modeli (serbest metin)"
     }
   ]
 }

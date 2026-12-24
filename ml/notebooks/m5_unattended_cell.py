@@ -156,7 +156,7 @@ try:
 
     # ---- 7. .litertlm dönüşümü -------------------------------------------------------------------------------------
     if not os.path.exists(LITERTLM):
-        run('pip install -q "litert-torch==0.12.0"')
+        run('pip install -q "litert-torch==0.12.0" "protobuf>=7.36.1"')  # sentencepiece'in gencode'u 7.36
         run(
             "litert-torch export_hf runs/fg-lora/merged --output_dir=runs/fg-litertlm --bundle_litert_lm=True "
             "--litert_lm_model_type_override=function_gemma --use_jinja_template=True "
