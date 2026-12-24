@@ -84,8 +84,14 @@ Senaryolar:
   kapanır.
 - **Düşük bellek:** `error`, ardından `disabled`, ya da işletim sistemi uyarısıyla `disabled`.
 
-Hepsi sahte modelle test edildi (`llm_agent_test.dart`, `app_smoke_test.dart`). Gerçek modelle bozuk dosya denemesi
-cihazda yapılacak (#34).
+Hepsi sahte modelle test edildi (`llm_agent_test.dart`, `app_smoke_test.dart`).
+
+Bozuk dosya gerçek modelle de denendi (Galaxy Tab S6 Lite, #34):
+- İndirilmiş model dosyasının ilk 4 MB'ı rastgele baytlarla ezildi; boyut aynı kaldığı için uygulama indirme ekranı açmadı.
+- İlk serbest metinde motor önce GPU'yu, sonra CPU'yu denedi; ikisi de "Invalid magic number" ile 25 ms içinde reddetti
+  (`loadError`). Uygulama çökmedi, gramaj sorusuyla durum makinesinden devam etti.
+- İkinci serbest metinde model yeniden yüklenmeye çalışılmadı (logda ikinci deneme yok); akış doğrudan sürdü.
+- Sonra özgün dosya geri kondu (SHA-256 manifest'le aynı).
 
 Şema denetimi Python'daki `dialogs.validate_call` ile aynı kurallardır. Elle yazılmış test setindeki her beklenen çağrı
 Dart doğrulayıcısından da geçer (`llm_agent_test.dart`).
