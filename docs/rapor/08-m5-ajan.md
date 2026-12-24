@@ -64,6 +64,7 @@ Modelin çıktısı uygulanmadan önce denetlenir. Aşağıdaki durumların heps
 | `timeout` | cevap 3 sn içinde gelmedi |
 | `error` | model hata fırlattı (ör. bellek) |
 | `invalidCall` | çağrı `tools.json`'a uymuyor (bilinmeyen araç/argüman, eksik zorunlu argüman, tip, enum, aralık) ya da bağlamla çelişiyor (adaylarda olmayan `class_id`, başka `photo_id`, okunamayan zaman) |
+| `unmentionedClass` | model seçili yemekten başka bir sınıf seçti ama o yemeğin adı metinde geçmiyor (sessiz yanlış yemek koruması, aşağıda Sonuçlar) |
 | `noCall` | hiçbir araç çağrılmadı |
 | `busy` | zaman aşımına uğramış önceki üretim hâlâ sürüyor; ikinci üretim başlatılmaz |
 | `disabled` | model art arda 3 kez zaman aşımı/hata verdi ya da işletim sistemi bellek uyarısı geldi; oturumun geri kalanında çağrılmaz |
@@ -123,13 +124,64 @@ Cihazda model `flutter_edge_ai` ve LiteRT-LM motoruyla çalışır (`edge_ai_bac
 
 ## Sonuçlar
 
-_Fine-tune'dan sonra doldurulacak (#28, Colab):_ `python -m kalori.m5_agent.evaluate` çıktısı, kategori başına geçersiz
-çıktı oranı, araç adı doğruluğu ve tam eşleşme. Fine-tune öncesi (temel FunctionGemma) ve sonrası yan yana.
+Test seti: `data/m5_agent/dialogs_test.jsonl`, 72 kayıt, elle yazılmış ve eğitimden ayrı (sızıntı kontrolü). Metrikler `python -m kalori.m5_agent.evaluate`; açgözlü çözümleme.
+Koşu: Colab Tesla T4, 24.12.2026.
 
 | | geçersiz çıktı | araç adı doğruluğu | tam eşleşme |
 |---|---|---|---|
-| FunctionGemma 270M (fine-tune öncesi) | — | — | — |
-| + LoRA (bizim veri) | — | — | — |
+| FunctionGemma 270M (fine-tune öncesi) | %30,6 | %4,2 | %4,2 |
+| + LoRA (bizim veri) | %0,0 | %84,7 | %65,3 |
+
+Kategori başına:
+
+| kategori | n | araç adı (öncesi → sonrası) | tam eşleşme (öncesi → sonrası) |
+|---|---:|---:|---:|
+| addon | 6 | %0,0 → %83,3 | %0,0 → %50,0 |
+| alternatives | 4 | %0,0 → %100,0 | %0,0 → %100,0 |
+| confirm | 6 | %0,0 → %66,7 | %0,0 → %66,7 |
+| correct_known | 10 | %0,0 → %60,0 | %0,0 → %30,0 |
+| correct_unknown | 7 | %0,0 → %85,7 | %0,0 → %85,7 |
+| fraction | 6 | %0,0 → %100,0 | %0,0 → %66,7 |
+| fraction_time | 3 | %0,0 → %100,0 | %0,0 → %33,3 |
+| grams | 6 | %0,0 → %100,0 | %0,0 → %66,7 |
+| none | 6 | %50,0 → %83,3 | %50,0 → %83,3 |
+| nutrition | 4 | %0,0 → %100,0 | %0,0 → %100,0 |
+| plate | 4 | %0,0 → %100,0 | %0,0 → %75,0 |
+| time | 6 | %0,0 → %100,0 | %0,0 → %66,7 |
+| unsure | 4 | %0,0 → %50,0 | %0,0 → %50,0 |
+
+**Yorum.**
+- **Fine-tune şart.** Temel FunctionGemma bu görevi neredeyse hiç yapamıyor: araç adı doğruluğu %4. Doğru saydığı
+  örnekler yalnız konu dışı metinde hiç çağrı yapmadığı durumlar. Çıktısının üçte biri ayrıştırılamıyor ya da şemaya
+  uymuyor. LoRA sonrasında geçersiz çıktı kalmıyor; araç adı doğruluğu %85, tam eşleşme %65.
+- **Hataların çoğu güvenli tarafta.** Ad ya da argüman yanlışsa ajan çoğunlukla gereğinden fazla soruyor:
+  - "süper, böyle kalsın" → kaydetmek yerine slider;
+  - "derin tabaktı" → tabak sorusu yerine slider.
+  Bunlar kullanıcıya bir dokunuş daha kaybettirir, yanlış kayıt üretmez.
+- **Sayılar ve zaman zayıf.**
+  - "Yarım kilo" 320 g, "4 köfte, toplam 160 gram" 40 g oldu.
+  - "Çeyreğini" 0,23 ya da 0,6 oldu; "yarısı" kesirsiz kaydedildi.
+  - "İki saat önce" ve "3 saat önce" bir saat kaydı.
+  Ölçek için 270M parametrenin sınırı görünüyor. Bu tür ifadeler deterministik ayrıştırmaya daha uygun.
+- **Bilinen yemeğe düzeltme en zayıf kategori** (araç adı %60, tam eşleşme %30). İki ayrı hata var:
+  - Model bazen `estimate_grams` yerine `lookup_nutrition(name)` seçiyor. Bu zararsız: deterministik yol adı
+    tabloda bulur.
+  - Model adı doğru anlayıp **yanlış adayın `class_id`'sini** seçiyor: "pilav olması lazım" → taze fasulye,
+    "hünkar beğendiydi o" → biber dolması, "börek yedim" → ıspanak. Aday bağlamda olduğu için şema ve bağlam
+    denetiminden geçer; düzeltilmeseydi **yanlış yemek sessizce kaydedilirdi**.
+- **Sonuç: sessiz yanlış yemek koruması (`unmentionedClass`) eklendi.** Model seçili yemekten başka bir sınıf seçerse o
+  yemeğin adı kullanıcının metninde geçmeli; geçmiyorsa durum makinesine düşülür.
+  - Ad karşılaştırması Türkçe eklere karşı kelimelerin ilk 5 harfiyle yapılır ("pilav" ↔ "Pirinç pilavı").
+  - Bu test setinde üç sessiz hatanın üçünü yakalar, 72 doğru çağrının hiçbirini reddetmez
+    (`llm_agent_test.dart`, Colab çıktısı `data/m5_agent/pred_lora.jsonl` üzerinde).
+  - Koruma yalnız cihazdadır; eğitim verisi denetimine (`validate_record`) girmez.
+  - Korumanın göremediği iki hata kalır. İkisinde de model adı geçen yemeği değil **seçili** yemeği kaydediyor:
+    "kebaptı bu" (seçili İzmir köfte), "gözlemeydi" (seçili mantı). Bir örnekte de yemek doğru ama kullanıcının
+    itiraz ettiği gram kaydediliyor ("bu kadar değildi sanki"). Bunları yakalamak için metinde seçiliden başka bir
+    yemek adının geçip geçmediğine bakmak gerekir. Bu da 25 sınıfın dışındaki yiyecek adlarını bilmeyi ister, o yüzden
+    yapılmadı.
+- **Sınır.** Test seti 72 elle yazılmış cümle. Kategori başına 3–10 örnekle kategori yüzdeleri kabadır.
+- **Model.** `.litertlm` boyutu 287 MB (dinamik int8, `m5-fg-v1`).
 
 _Cihaz ölçümleri (#34):_ ilk cevap süresi, bellek, gerçek kullanımda düşme oranı ve nedenleri.
 

@@ -37,8 +37,9 @@ durumunu gösterir; gerçek kullanımdaki hata değerleri olarak okunmamalıdır
 - Hız ve bellek iki cihazda ölçüldü: bir iPhone ve orta sınıf bir Android tablet; pil ölçülmedi. Tablette
   çıkarım iPhone'dan 7–9 kat yavaş, kullanıcının beklediği süre ~1,4 sn. Bellek tepesi 1,0–1,4 GB; düşük RAM'li
   telefonlarda risk ([rapor 09](09-degerlendirme.md)).
-- Dil modeli uygulamaya bağlandı ve her başarısızlığında durum makinesine düşüyor. Fine-tune sonuçları ve cihazdaki
-  gecikme ve düşme oranı henüz raporlanmadı ([rapor 08](08-m5-ajan.md)).
+- Dil modeli 72 elle yazılmış cümleyle değerlendirildi: fine-tune sonrası araç adı %85, tam eşleşme %65. Sayı, miktar ve
+  zaman ifadelerinde zayıf; seçili yemeği yanlışlıkla kaydettiği iki örnek koruma kuralından da geçiyor
+  ([rapor 08](08-m5-ajan.md)). Cihazdaki gecikme ve düşme oranı henüz ölçülmedi.
 
 ## Lisans
 

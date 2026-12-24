@@ -78,9 +78,25 @@ class LlmAgent {
     for (final r in raw) {
       final problem = schemas.validate(r.name, r.arguments) ?? _checkContext(r, ctx);
       if (problem != null) return LlmFallback(FallbackReason.invalidCall, problem);
+      final silent = _unmentionedClass(r, ctx, userText);
+      if (silent != null) return LlmFallback(FallbackReason.unmentionedClass, silent);
       calls.add(ToolCall(AgentTool.values.firstWhere((t) => t.wire == r.name), r.arguments));
     }
     return LlmCalls(calls);
+  }
+
+  /// Sessiz yanlış yemek koruması (yalnız cihazda; eğitim verisi denetimine girmez).
+  ///
+  /// Model seçili yemekten başka bir sınıf seçtiyse o yemeğin adı kullanıcının metninde geçmeli. Fine-tune edilmiş
+  /// modelin test setindeki hatalarında ad doğru, `class_id` yanlış aday oluyordu ("pilav olması lazım" → taze
+  /// fasulye). Aday bağlamda olduğu için şemadan ve bağlamdan geçer, yanlış yemek sessizce kaydedilirdi.
+  /// Test setinde bu tür 3 hatanın 3'ünü yakalar, 72 doğru çağrının hiçbirini reddetmez (`llm_agent_test.dart`).
+  static String? _unmentionedClass(RawToolCall c, AgentContext ctx, String userText) {
+    final id = c.arguments['class_id'];
+    if (id == null || id == ctx.selected?.classId) return null;
+    final name = ctx.candidates.where((x) => x.classId == id).firstOrNull?.name;
+    if (name == null || mentionsName(name, userText)) return null;
+    return '${c.name}: class_id $id ($name) metinde geçmiyor';
   }
 
   LlmFallback _failure(LlmFallback f) {
@@ -159,7 +175,7 @@ class LlmFallback extends LlmOutcome {
   String toString() => 'LlmFallback(${reason.name}${detail == null ? '' : ': $detail'})';
 }
 
-enum FallbackReason { notLoaded, loadError, timeout, error, invalidCall, noCall, busy, disabled }
+enum FallbackReason { notLoaded, loadError, timeout, error, invalidCall, unmentionedClass, noCall, busy, disabled }
 
 /// Düşme sayaçları (#34 raporu: "durum makinesine düşme oranı" ve nedenleri).
 class LlmStats {
@@ -235,4 +251,27 @@ DateTime? parseLocalMinute(String s) {
   final t = DateTime(p[0], p[1], p[2], p[3], p[4]);
   // 2026-02-30 gibi taşan tarihleri reddet.
   return t.month == p[1] && t.day == p[2] && t.hour == p[3] ? t : null;
+}
+
+/// Yemek adının bir kelimesi (en az 4 harf) metinde, Türkçe ekleri tolere ederek geçiyor mu: kelimelerin ilk
+/// 5 harfi (kısaysa tamamı) karşılaştırılır, büyük/küçük harf ve Türkçe karakter farkı yok sayılır.
+/// "Pirinç pilavı" ↔ "pilav olması lazım", "Kebap" ↔ "kebaptı bu", "Yaprak sarma" ↔ "sarma yedim".
+bool mentionsName(String name, String text) {
+  final said = _words(text);
+  for (final w in _words(name)) {
+    if (w.length < 4) continue;
+    final k = w.length < 5 ? w.length : 5;
+    if (said.any((t) => t.length >= k && t.substring(0, k) == w.substring(0, k))) return true;
+  }
+  return false;
+}
+
+List<String> _words(String s) {
+  const from = 'çğıöşüâîûÇĞİIÖŞÜ', to = 'cgiosuaiucgiiosu';
+  final b = StringBuffer();
+  for (final ch in s.split('')) {
+    final i = from.indexOf(ch);
+    b.write(i >= 0 ? to[i] : ch.toLowerCase());
+  }
+  return b.toString().split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toList();
 }
