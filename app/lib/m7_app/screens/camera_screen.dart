@@ -16,6 +16,7 @@ class CameraScreen extends StatefulWidget {
   const CameraScreen({super.key, required this.capture, required this.flow, this.names = ClassNames.empty});
 
   static const cameraKey = Key('camera-take');
+  static const thinkingKey = Key('camera-thinking');
   static const galleryKey = Key('camera-gallery');
   static const settingsKey = Key('camera-settings');
   static const logKey = Key('camera-log');
@@ -75,7 +76,21 @@ class _CameraScreenState extends State<CameraScreen> {
     ),
     body: Center(
       child: _busy
-          ? const CircularProgressIndicator()
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(),
+                ValueListenableBuilder(
+                  valueListenable: widget.flow.thinking,
+                  builder: (_, thinking, _) => thinking
+                      ? const Padding(
+                          padding: EdgeInsets.only(top: 16),
+                          child: Text('Düşünüyorum…', key: CameraScreen.thinkingKey),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            )
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [

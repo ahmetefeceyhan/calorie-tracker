@@ -327,6 +327,39 @@ void main() {
       expect(t.calls, containsAllInOrder(['lookup_nutrition:gözleme', 'ask_user:free_text', 'log_meal']));
     });
 
+    test('onThinking model çalışırken true, bitince false', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'dün akşam yarısını yedim'));
+      final b = FakeBackend([
+        call('log_meal', {'class_id': 3, 'grams': 250.0, 'eaten_fraction': 0.5, 'timestamp': '2026-12-19T19:00'}),
+      ]);
+      final seen = <bool>[];
+      var askedWhileThinking = false;
+      final agent = StateMachineAgent(
+        t,
+        const RulePolicy(),
+        llm: LlmAgent(_Probe(b, () => askedWhileThinking = seen.lastOrNull ?? false), schemas),
+        onThinking: seen.add,
+        className: (id) => 'Yemek $id',
+        clock: () => at,
+      );
+      expect(await agent.run('p'), 'm1');
+      expect(seen, [true, false]);
+      expect(askedWhileThinking, isTrue);
+    });
+
+    test('LLM hata verse de onThinking false ile kapanır', () async {
+      final t = LoggingTools(0.5, pick: (classId: null, freeText: 'mantı'), knownNames: {'mantı'});
+      final seen = <bool>[];
+      final agent = StateMachineAgent(
+        t,
+        const RulePolicy(),
+        llm: LlmAgent(FakeBackend(const [], error: StateError('çöktü')), schemas),
+        onThinking: seen.add,
+      );
+      expect(await agent.run('p'), 'm1');
+      expect(seen, [true, false]);
+    });
+
     test('LLM düşerse metin olduğu gibi deterministik yola gider', () async {
       final t = LoggingTools(0.5, pick: (classId: null, freeText: 'mantı'), knownNames: {'mantı'});
       final b = FakeBackend(const [], isReady: false);
@@ -350,6 +383,25 @@ void main() {
       expect(agent.stats.fallbackRate, 1);
     });
   });
+}
+
+/// generate çağrıldığında [onGenerate]'i çalıştırıp [inner]'a devreder.
+class _Probe implements LlmBackend {
+  final LlmBackend inner;
+  final void Function() onGenerate;
+  _Probe(this.inner, this.onGenerate);
+
+  @override
+  bool get isReady => inner.isReady;
+
+  @override
+  Future<List<RawToolCall>> generate(String contextLine, String userText) {
+    onGenerate();
+    return inner.generate(contextLine, userText);
+  }
+
+  @override
+  Future<void> close() => inner.close();
 }
 
 /// Sırayla bir sonraki backend'e devreden sahte (karışık başarı/hata dizisi için).

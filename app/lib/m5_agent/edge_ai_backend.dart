@@ -24,6 +24,10 @@ class EdgeAiBackend implements LlmBackend {
   final List<Tool> tools;
   final int maxTokens;
 
+  /// İstenen hızlandırıcı (null = kütüphanenin varsayılanı). İstenen açılamazsa motor CPU'ya düşer; gerçekte
+  /// kullanılan [activeBackend]'dedir.
+  final PreferredBackend? preferredBackend;
+
   /// Ayarlardaki "dil modeli" anahtarı; her istekte okunur, kapatılınca model çağrılmaz.
   final bool Function() enabled;
 
@@ -31,9 +35,14 @@ class EdgeAiBackend implements LlmBackend {
   Future<InferenceModel>? _loading;
   bool _failed = false;
 
-  EdgeAiBackend({required this.modelPath, required String toolsJson, this.maxTokens = 1024, bool Function()? enabled})
-    : tools = toolsFromContract(toolsJson),
-      enabled = enabled ?? (() => true);
+  EdgeAiBackend({
+    required this.modelPath,
+    required String toolsJson,
+    this.maxTokens = 1024,
+    this.preferredBackend,
+    bool Function()? enabled,
+  }) : tools = toolsFromContract(toolsJson),
+       enabled = enabled ?? (() => true);
 
   /// Açık, dosya inmiş ve daha önce yüklenirken hata vermemiş.
   @override
@@ -67,7 +76,7 @@ class EdgeAiBackend implements LlmBackend {
           modelType: ModelType.functionGemma,
           fileType: ModelFileType.litertlm,
         ).fromFile(modelPath).install();
-        return _model = await FlutterEdgeAi.getActiveModel(maxTokens: maxTokens);
+        return _model = await FlutterEdgeAi.getActiveModel(maxTokens: maxTokens, preferredBackend: preferredBackend);
       } catch (e) {
         _failed = true;
         throw LlmLoadException('$e');
@@ -76,6 +85,9 @@ class EdgeAiBackend implements LlmBackend {
       }
     }();
   }
+
+  /// Model yüklendiyse gerçekte kullanılan hızlandırıcı.
+  PreferredBackend? get activeBackend => _model?.activeBackend;
 
   @override
   Future<void> close() async {

@@ -3,6 +3,7 @@
 //
 // Önkoşul: assets/models/manifest.json'da `m5_functiongemma` kaydı (#28). Telefonu bağla, app/ klasöründe:
 //   flutter run --profile -t benchmark/llm_bench.dart -d <cihaz>
+// Hızlandırıcı seçimi: --dart-define=LLM_BACKEND=gpu (ya da cpu, npu; verilmezse kütüphanenin varsayılanı).
 // "Çalıştır"a bas. Test seti (data/m5_agent/dialogs_test.jsonl, 72 örnek) uygulamadaki yoldan geçer: AgentContext →
 // LlmAgent → EdgeAiBackend. Sonuç ekranda ve konsolda; "Kopyala" ile panoya alınır.
 //   - Özet → docs/rapor/09-degerlendirme.md (dil modeli bölümü).
@@ -13,6 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_edge_ai/flutter_edge_ai.dart' show PreferredBackend;
 import 'package:kalori_ajan/core/contracts.dart';
 import 'package:kalori_ajan/m5_agent/edge_ai_backend.dart';
 import 'package:kalori_ajan/m5_agent/llm_agent.dart';
@@ -23,7 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import 'llm_cases.g.dart';
 
 /// Uygulamadaki LlmAgent zaman aşımı; bunu aşan çağrılar uygulamada düşer.
-const _appTimeout = Duration(seconds: 3);
+const _appTimeout = Duration(seconds: 10); // LlmAgent varsayılanı
 
 void main() => runApp(const MaterialApp(home: LlmBenchPage()));
 
@@ -74,8 +76,12 @@ class _LlmBenchPageState extends State<LlmBenchPage> {
       await dl.download(spec);
     }
     final toolsJson = await rootBundle.loadString('assets/contracts/tools.json');
-    final backend = _Recording(EdgeAiBackend(modelPath: dl.fileFor(spec).path, toolsJson: toolsJson));
-    // Doğruluk için uzun zaman aşımı; uygulamadaki 3 sn'yi aşanlar ayrıca sayılır.
+    const wanted = String.fromEnvironment('LLM_BACKEND');
+    final preferred = PreferredBackend.values.where((b) => b.name == wanted).firstOrNull;
+    final backend = _Recording(
+      EdgeAiBackend(modelPath: dl.fileFor(spec).path, toolsJson: toolsJson, preferredBackend: preferred),
+    );
+    // Doğruluk için uzun zaman aşımı; uygulamadaki 10 sn'yi aşanlar ayrıca sayılır.
     final agent = LlmAgent(backend, ToolSchemas.parse(toolsJson), timeout: const Duration(minutes: 2));
 
     final cases = [
@@ -87,6 +93,7 @@ class _LlmBenchPageState extends State<LlmBenchPage> {
     final first = Stopwatch()..start();
     await agent.interpret(AgentContext.fromJson((cases.first['context']! as Map).cast()), 'evet');
     _say('yükleme + ilk çağrı: ${first.elapsedMilliseconds} ms, RSS ${_mb(ProcessInfo.currentRss)}');
+    _say('hızlandırıcı: istenen ${preferred?.name ?? 'varsayılan'}, kullanılan ${backend.inner.activeBackend?.name}');
     agent.stats.calls = 0;
     agent.stats.fallbacks.clear();
 
@@ -128,7 +135,7 @@ class _LlmBenchPageState extends State<LlmBenchPage> {
     _say('|---|---|');
     _say('| örnek | $n |');
     _say('| gecikme medyan / p90 / en kötü | ${q(.5)} / ${q(.9)} / ${ms.last} ms |');
-    _say('| 3 sn\'yi aşan (uygulamada düşer) | $overApp (${_pct(overApp, n)}) |');
+    _say('| 10 sn\'yi aşan (uygulamada düşer) | $overApp (${_pct(overApp, n)}) |');
     _say('| araç adları doğru (name_acc) | ${_pct(nameOk, n)} |');
     _say('| durum makinesine düşme (çağrı yok dahil) | ${_pct(s.fallbackCount, s.calls)} |');
     for (final MapEntry(:key, :value) in s.fallbacks.entries) {

@@ -83,12 +83,14 @@ Her maddenin altındaki "→" satırı kabul kriteridir: o sağlanmadan kutu iş
   → #27: 72 kayıtlık taslak + kurallar (`docs/AJAN_DIYALOG.md`) hazır; A gözden geçirince işaretlenir (en geç 20 Aralık: #28'deki koşudan önce)
 - [ ] Sentetik diyalog üretimi (`ml/src/kalori/m5_agent/generate_dialogs.py`, GPU'da büyük açık model)
   → #27: şablon üretimi + doğrulama + sızıntı kontrolü + metrikler (`evaluate.py`) hazır; parafraz #28'in Colab oturumunda, fine-tune'dan hemen önce yapılır
-- [ ] FunctionGemma 270M LoRA fine-tune (`finetune_functiongemma.py`)
+- [x] FunctionGemma 270M LoRA fine-tune (`finetune_functiongemma.py`)
   → araç adı doğruluğu, argüman tam eşleşme, geçersiz JSON oranı: fine-tune öncesi / sonrası tablo
-  → betik + Colab defteri hazır (`ml/notebooks/m5_functiongemma_colab.ipynb`); GPU'da koşulunca işaretlenir
-- [ ] `.litertlm`'e dönüştürme + Releases'a yükleme (SHA-256 ile)
-- [ ] `flutter_edge_ai` entegrasyonu (`m5_agent/llm_agent.dart`): `tools.json` → fonksiyon bildirimleri
-- [x] Düşme: zaman aşımı (~3 sn), yükleme hatası, şemaya uymayan çağrı → `StateMachineAgent`
+  → Colab T4: geçersiz %30,6 → %0, araç adı %4,2 → %84,7, tam eşleşme %4,2 → %65,3 (`08-m5-ajan.md`)
+- [x] `.litertlm`'e dönüştürme + Releases'a yükleme (SHA-256 ile)
+  → `m5-fg-v1`, `m5_functiongemma_dyn8.litertlm` (287 MB); manifest'te
+- [x] `flutter_edge_ai` entegrasyonu (`m5_agent/llm_agent.dart`): `tools.json` → fonksiyon bildirimleri
+  → `edge_ai_backend.dart`; tablette GPU ile medyan 4,7 sn (`09-degerlendirme.md`)
+- [x] Düşme: zaman aşımı (10 sn; ilk tasarımda 3 sn, cihaz ölçümüyle artırıldı), yükleme hatası, şemaya uymayan çağrı → `StateMachineAgent`
   → her düşme nedeni için test; düşme oranı loglanıyor
   → `LlmAgent` + `LlmStats` (`llm_agent.dart`), testler `test/m5_agent/llm_agent_test.dart`; gerçek modelle cihaz
     ölçümü #34'te

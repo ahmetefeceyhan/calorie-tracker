@@ -39,6 +39,9 @@ class StateMachineAgent {
   /// Serbest metni araç çağrılarına çeviren LLM ajanı (#28). null = yalnızca deterministik yol.
   final LlmAgent? llm;
 
+  /// Dil modeli çalışırken true, bitince false ile çağrılır; arayüz "Düşünüyorum…" gösterir (çağrı saniyeler sürer).
+  final void Function(bool thinking)? onThinking;
+
   /// LLM bağlamındaki yemek adları (uygulamada `ClassNames.of`).
   final String Function(int classId) className;
 
@@ -57,6 +60,7 @@ class StateMachineAgent {
     Future<double> Function(int classId)? corrections,
     this.onDecision,
     this.llm,
+    this.onThinking,
     String Function(int classId)? className,
     DateTime Function()? clock,
   }) : corrections = corrections ?? ((_) async => PastCorrections.p0),
@@ -172,7 +176,13 @@ class StateMachineAgent {
       ),
       plateDiameterCm: geo.plateDiameterCm,
     );
-    final outcome = await agent.interpret(ctx, text);
+    onThinking?.call(true);
+    final LlmOutcome outcome;
+    try {
+      outcome = await agent.interpret(ctx, text);
+    } finally {
+      onThinking?.call(false);
+    }
     if (outcome is! LlmCalls) return null;
     final call = outcome.calls.first;
     switch (call.tool) {

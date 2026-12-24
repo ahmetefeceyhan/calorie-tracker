@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../core/contracts.dart';
 import '../core/services.dart';
 import '../m5_agent/app_agent_tools.dart';
@@ -16,7 +18,10 @@ class MealFlow {
   final AppAgentTools tools;
   final StateMachineAgent agent;
 
-  MealFlow._(this.services, this.ui, this.tools, this.agent);
+  /// Dil modeli serbest metni yorumlarken true (kamera ekranı "Düşünüyorum…" gösterir).
+  final ValueNotifier<bool> thinking;
+
+  MealFlow._(this.services, this.ui, this.tools, this.agent, this.thinking);
 
   factory MealFlow(
     AppServices services,
@@ -24,6 +29,7 @@ class MealFlow {
     LlmAgent? llm,
     String Function(int classId)? className,
   }) {
+    final thinking = ValueNotifier(false);
     final tools = AppAgentTools(services: services, ui: ui, meals: services.meals);
     final agent = StateMachineAgent(
       tools,
@@ -31,9 +37,10 @@ class MealFlow {
       corrections: (c) => pastCorrections(services.meals, c),
       onDecision: tools.recordDecision,
       llm: llm,
+      onThinking: (v) => thinking.value = v,
       className: className,
     );
-    return MealFlow._(services, ui, tools, agent);
+    return MealFlow._(services, ui, tools, agent, thinking);
   }
 
   /// #36: fotoğrafta birden çok kap varsa ([AppServices.splitter]) kullanıcıya sorar; evet derse her kap ayrı
