@@ -1,0 +1,60 @@
+# v1.0 (#42): release yayımlanınca Android APK'yı derleyip o release'e ekler (APK + SHA-256).
+# Elle de çalıştırılabilir: Actions → release-apk → Run workflow → tag (ör. v1.0).
+name: release-apk
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "APK'nın ekleneceği release etiketi"
+        required: true
+        default: v1.0
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      DARTCV_CACHE_DIR: ${{ github.workspace }}/.dartcv-cache
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+          cache: true
+      # opencv_dart'ın C++ katmanı ilk seferde ~10-20 dk derlenir (flutter.yml ile aynı önbellek düzeni)
+      - name: native derleme önbelleği (opencv_dart)
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/.dart_tool/hooks_runner
+            ${{ env.DARTCV_CACHE_DIR }}
+          key: hooks-${{ runner.os }}-release-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: hooks-${{ runner.os }}-
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build apk --release --target-platform android-arm64 --split-per-abi
+      - name: adlandır + SHA-256
+        run: |
+          APK="kalori-ajan-${TAG}.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+          cat "$APK.sha256"
+      - name: release'e yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "kalori-ajan-${TAG}.apk" "kalori-ajan-${TAG}.apk.sha256" --clobber
